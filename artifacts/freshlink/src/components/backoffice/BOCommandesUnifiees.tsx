@@ -328,6 +328,7 @@ export default function BOCommandesUnifiees({ user }: Props) {
   // Sélection multiple — clé "table-id" pour distinguer fl_commandes / fl_commandes_web
   const [selectedIds, setSelectedIds]     = useState<Set<string>>(new Set())
   const [bulkNewStatut, setBulkNewStatut] = useState("")
+  const [anomalyView, setAnomalyView] = useState<"approval" | "preparation" | "dispatch">("approval")
   const [bulkBusy, setBulkBusy]           = useState(false)
   const [msg, setMsg]                     = useState<{ ok: boolean; text: string } | null>(null)
   // ── Création manuelle d'une commande (BO) ──────────────────────────────────
@@ -780,6 +781,15 @@ export default function BOCommandesUnifiees({ user }: Props) {
   }
 
   // ── Listes dynamiques pour filtres ───────────────────────────────────────────
+  const preparationCutoff = Date.now() - 24 * 60 * 60 * 1000
+  const oldestFirst = [...cmds].sort((a, b) => a.date.localeCompare(b.date))
+  const anomalyQueues = [
+    { key: "approval", label: "À approuver", description: "Commandes en attente de validation ou de confirmation.", orders: oldestFirst.filter(c => ["en_attente", "en_attente_approbation", "nouveau", "a_confirmer"].includes(c.statut)) },
+    { key: "preparation", label: "Préparation à vérifier", description: "Commandes en préparation dont la date de prise remonte à plus de 24 h.", orders: oldestFirst.filter(c => c.statut === "en_preparation" && Date.parse(c.createdAtIso || c.date) < preparationCutoff) },
+    { key: "dispatch", label: "Affectation à vérifier", description: "Commandes au statut Préparé. Vérifier leur affectation dans le module Dispatch.", orders: oldestFirst.filter(c => c.statut === "prepare") },
+  ] as const
+  const activeAnomalyQueue = anomalyQueues.find(queue => queue.key === anomalyView) ?? anomalyQueues[0]
+
   const zones = [...new Set(cmds.map(c => c.zone).filter(Boolean))] as string[]
   const categories = [...new Set(cmds.map(c => c.categorie).filter(Boolean))] as string[]
 
@@ -972,6 +982,34 @@ export default function BOCommandesUnifiees({ user }: Props) {
           </button>
         </div>
       </div>
+
+      <section aria-labelledby="order-anomalies-title" className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <h2 id="order-anomalies-title" className="text-base font-bold text-foreground">Suivi des anomalies</h2>
+        <p className="text-xs text-muted-foreground">Toutes dates · Commandes réelles et simulées · 10 plus anciennes par file</p>
+        <div className="flex flex-wrap gap-2">
+          {anomalyQueues.map(queue => (
+            <button key={queue.key} type="button" aria-pressed={anomalyView === queue.key}
+              onClick={() => setAnomalyView(queue.key)}
+              className={`rounded-xl border px-3 py-2 text-sm ${anomalyView === queue.key ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>
+              {queue.label} · {queue.orders.length}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">{activeAnomalyQueue.description}</p>
+        {activeAnomalyQueue.orders.length ? (
+          <ul className="divide-y divide-border">
+            {activeAnomalyQueue.orders.slice(0, 10).map(cmd => (
+              <li key={rowKey(cmd)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <button type="button" className="font-semibold text-primary underline" onClick={() => setSelected(cmd)}>{cmd.numero}</button>
+                <span>{cmd.nom_client}</span>
+                <span>{cmd.prevendeur || "Prévendeur non renseigné"}</span>
+                <span>{fmt(cmd.date)}</span>
+                <span>{getStatutCfg(cmd.statut, cmd.source).label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-muted-foreground">Aucune commande dans cette file.</p>}
+      </section>
 
       {/* ── Alerte cycle commande ── */}
       <BOOrderBatchImport user={user} onDone={load} />
