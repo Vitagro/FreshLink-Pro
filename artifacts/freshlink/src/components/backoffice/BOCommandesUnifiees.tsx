@@ -328,6 +328,7 @@ export default function BOCommandesUnifiees({ user }: Props) {
   // Sélection multiple — clé "table-id" pour distinguer fl_commandes / fl_commandes_web
   const [selectedIds, setSelectedIds]     = useState<Set<string>>(new Set())
   const [bulkNewStatut, setBulkNewStatut] = useState("")
+  const [bulkReport, setBulkReport] = useState<{ key: string; reference: string; confirmed: boolean }[]>([])
   const [anomalyView, setAnomalyView] = useState<"approval" | "preparation" | "dispatch">("approval")
   const [bulkBusy, setBulkBusy]           = useState(false)
   const [msg, setMsg]                     = useState<{ ok: boolean; text: string } | null>(null)
@@ -607,8 +608,8 @@ export default function BOCommandesUnifiees({ user }: Props) {
   const bulkUpdateStatut = async (newStatut: string) => {
     if (bulkBusy || !newStatut || selectedCmds.length === 0) return // anti double-clic
     if (!hasPermission(user.role, "valider_commande")) { logAction(user, "valider_commande", "denied", { type: "commande", label: `${selectedCmds.length} commande(s) → ${newStatut}` }); return }
-    logAction(user, "valider_commande", "success", { type: "commande", label: `${selectedCmds.length} commande(s) → ${newStatut}` })
     setBulkBusy(true)
+    const confirmed = new Map<string, Record<string, unknown>>()
     try {
       // Grouper par table — sync-write cible une seule table par appel
       const byTable = new Map<string, CmdUnifiee[]>()
@@ -624,17 +625,24 @@ export default function BOCommandesUnifiees({ user }: Props) {
           body: JSON.stringify({ table, upserts }),
         })
         const json = await res.json()
-        if (!json.ok) throw new Error((json.errors || []).join(", "))
+        if (!res.ok || !json.ok) throw new Error((json.errors || []).join(", ") || `HTTP ${res.status}`)
+        cmdsInTable.forEach((command, index) => confirmed.set(rowKey(command), upserts[index].payload))
       }
-      const changedKeys = new Set(selectedCmds.map(rowKey))
-      setCmds(prev => prev.map(c => changedKeys.has(rowKey(c)) ? { ...c, statut: newStatut } : c))
+      logAction(user, "valider_commande", "success", { type: "commande", label: `${confirmed.size} commande(s) → ${newStatut}` })
       setMsg({ ok: true, text: `✅ ${selectedCmds.length} commande(s) → ${getStatutCfg(newStatut, selectedCmds[0].source).label}` })
       setSelectedIds(new Set())
       setBulkNewStatut("")
     } catch {
-      setMsg({ ok: false, text: "❌ Erreur lors de la mise à jour groupée." })
+      setSelectedIds(new Set())
+      setMsg({ ok: false, text: "Mise à jour incomplète. Actualisez le registre avant de relancer les commandes non confirmées." })
+    } finally {
+      setCmds(prev => prev.map(c => {
+        const payload = confirmed.get(rowKey(c))
+        return payload ? { ...c, statut: newStatut, rawPayload: payload } : c
+      }))
+      setBulkReport(selectedCmds.map(c => ({ key: rowKey(c), reference: c.numero, confirmed: confirmed.has(rowKey(c)) })))
+      setBulkBusy(false)
     }
-    setBulkBusy(false)
     setTimeout(() => setMsg(null), 4000)
   }
 
@@ -1009,6 +1017,14 @@ export default function BOCommandesUnifiees({ user }: Props) {
             ))}
           </ul>
         ) : <p className="text-sm text-muted-foreground">Aucune commande dans cette file.</p>}
+        {bulkReport.length > 0 && (
+          <details className="rounded-xl border border-border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">Dernière action groupée · {bulkReport.filter(row => row.confirmed).length} confirmée(s) sur {bulkReport.length}</summary>
+            <ul className="mt-2 max-h-52 overflow-y-auto divide-y divide-border">
+              {bulkReport.map(row => <li key={row.key} className="flex justify-between gap-2 py-1"><span>{row.reference}</span><span>{row.confirmed ? "Confirmée" : "À vérifier après actualisation"}</span></li>)}
+            </ul>
+          </details>
+        )}
       </section>
 
       {/* ── Alerte cycle commande ── */}
