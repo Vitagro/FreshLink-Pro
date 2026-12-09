@@ -328,6 +328,8 @@ export default function BOCommandesUnifiees({ user }: Props) {
   // Sélection multiple — clé "table-id" pour distinguer fl_commandes / fl_commandes_web
   const [selectedIds, setSelectedIds]     = useState<Set<string>>(new Set())
   const [bulkNewStatut, setBulkNewStatut] = useState("")
+  const [bulkReport, setBulkReport] = useState<{ key: string; reference: string; confirmed: boolean }[]>([])
+  const [anomalyView, setAnomalyView] = useState<"approval" | "preparation" | "dispatch">("approval")
   const [bulkBusy, setBulkBusy]           = useState(false)
   const [msg, setMsg]                     = useState<{ ok: boolean; text: string } | null>(null)
   // ── Création manuelle d'une commande (BO) ──────────────────────────────────
@@ -606,8 +608,8 @@ export default function BOCommandesUnifiees({ user }: Props) {
   const bulkUpdateStatut = async (newStatut: string) => {
     if (bulkBusy || !newStatut || selectedCmds.length === 0) return // anti double-clic
     if (!hasPermission(user.role, "valider_commande")) { logAction(user, "valider_commande", "denied", { type: "commande", label: `${selectedCmds.length} commande(s) → ${newStatut}` }); return }
-    logAction(user, "valider_commande", "success", { type: "commande", label: `${selectedCmds.length} commande(s) → ${newStatut}` })
     setBulkBusy(true)
+    const confirmed = new Map<string, Record<string, unknown>>()
     try {
       // Grouper par table — sync-write cible une seule table par appel
       const byTable = new Map<string, CmdUnifiee[]>()
@@ -623,17 +625,24 @@ export default function BOCommandesUnifiees({ user }: Props) {
           body: JSON.stringify({ table, upserts }),
         })
         const json = await res.json()
-        if (!json.ok) throw new Error((json.errors || []).join(", "))
+        if (!res.ok || !json.ok) throw new Error((json.errors || []).join(", ") || `HTTP ${res.status}`)
+        cmdsInTable.forEach((command, index) => confirmed.set(rowKey(command), upserts[index].payload))
       }
-      const changedKeys = new Set(selectedCmds.map(rowKey))
-      setCmds(prev => prev.map(c => changedKeys.has(rowKey(c)) ? { ...c, statut: newStatut } : c))
+      logAction(user, "valider_commande", "success", { type: "commande", label: `${confirmed.size} commande(s) → ${newStatut}` })
       setMsg({ ok: true, text: `✅ ${selectedCmds.length} commande(s) → ${getStatutCfg(newStatut, selectedCmds[0].source).label}` })
       setSelectedIds(new Set())
       setBulkNewStatut("")
     } catch {
-      setMsg({ ok: false, text: "❌ Erreur lors de la mise à jour groupée." })
+      setSelectedIds(new Set())
+      setMsg({ ok: false, text: "Mise à jour incomplète. Actualisez le registre avant de relancer les commandes non confirmées." })
+    } finally {
+      setCmds(prev => prev.map(c => {
+        const payload = confirmed.get(rowKey(c))
+        return payload ? { ...c, statut: newStatut, rawPayload: payload } : c
+      }))
+      setBulkReport(selectedCmds.map(c => ({ key: rowKey(c), reference: c.numero, confirmed: confirmed.has(rowKey(c)) })))
+      setBulkBusy(false)
     }
-    setBulkBusy(false)
     setTimeout(() => setMsg(null), 4000)
   }
 
@@ -780,6 +789,15 @@ export default function BOCommandesUnifiees({ user }: Props) {
   }
 
   // ── Listes dynamiques pour filtres ───────────────────────────────────────────
+  const preparationCutoff = Date.now() - 24 * 60 * 60 * 1000
+  const oldestFirst = [...cmds].sort((a, b) => a.date.localeCompare(b.date))
+  const anomalyQueues = [
+    { key: "approval", label: "À approuver", description: "Commandes en attente de validation ou de confirmation.", orders: oldestFirst.filter(c => ["en_attente", "en_attente_approbation", "nouveau", "a_confirmer"].includes(c.statut)) },
+    { key: "preparation", label: "Préparation à vérifier", description: "Commandes en préparation dont la date de prise remonte à plus de 24 h.", orders: oldestFirst.filter(c => c.statut === "en_preparation" && Date.parse(c.createdAtIso || c.date) < preparationCutoff) },
+    { key: "dispatch", label: "Affectation à vérifier", description: "Commandes au statut Préparé. Vérifier leur affectation dans le module Dispatch.", orders: oldestFirst.filter(c => c.statut === "prepare") },
+  ] as const
+  const activeAnomalyQueue = anomalyQueues.find(queue => queue.key === anomalyView) ?? anomalyQueues[0]
+
   const zones = [...new Set(cmds.map(c => c.zone).filter(Boolean))] as string[]
   const categories = [...new Set(cmds.map(c => c.categorie).filter(Boolean))] as string[]
 
@@ -972,6 +990,42 @@ export default function BOCommandesUnifiees({ user }: Props) {
           </button>
         </div>
       </div>
+
+      <section aria-labelledby="order-anomalies-title" className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <h2 id="order-anomalies-title" className="text-base font-bold text-foreground">Suivi des anomalies</h2>
+        <p className="text-xs text-muted-foreground">Toutes dates · Commandes réelles et simulées · 10 plus anciennes par file</p>
+        <div className="flex flex-wrap gap-2">
+          {anomalyQueues.map(queue => (
+            <button key={queue.key} type="button" aria-pressed={anomalyView === queue.key}
+              onClick={() => setAnomalyView(queue.key)}
+              className={`rounded-xl border px-3 py-2 text-sm ${anomalyView === queue.key ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>
+              {queue.label} · {queue.orders.length}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">{activeAnomalyQueue.description}</p>
+        {activeAnomalyQueue.orders.length ? (
+          <ul className="divide-y divide-border">
+            {activeAnomalyQueue.orders.slice(0, 10).map(cmd => (
+              <li key={rowKey(cmd)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <button type="button" className="font-semibold text-primary underline" onClick={() => setSelected(cmd)}>{cmd.numero}</button>
+                <span>{cmd.nom_client}</span>
+                <span>{cmd.prevendeur || "Prévendeur non renseigné"}</span>
+                <span>{fmt(cmd.date)}</span>
+                <span>{getStatutCfg(cmd.statut, cmd.source).label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-muted-foreground">Aucune commande dans cette file.</p>}
+        {bulkReport.length > 0 && (
+          <details className="rounded-xl border border-border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">Dernière action groupée · {bulkReport.filter(row => row.confirmed).length} confirmée(s) sur {bulkReport.length}</summary>
+            <ul className="mt-2 max-h-52 overflow-y-auto divide-y divide-border">
+              {bulkReport.map(row => <li key={row.key} className="flex justify-between gap-2 py-1"><span>{row.reference}</span><span>{row.confirmed ? "Confirmée" : "À vérifier après actualisation"}</span></li>)}
+            </ul>
+          </details>
+        )}
+      </section>
 
       {/* ── Alerte cycle commande ── */}
       <BOOrderBatchImport user={user} onDone={load} />
