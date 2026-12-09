@@ -39,7 +39,8 @@ const EMPTY_LIVREUR: Omit<Livreur, "id"> = {
 }
 
 export default function BODispatch({ user }: Props) {
-  const [activeTab, setActiveTab] = useState<"trips" | "historique" | "livreurs" | "transporteurs" | "charge">("trips")
+  const [activeTab, setActiveTab] = useState<"trips" | "historique" | "livreurs" | "transporteurs" | "charge" | "bouclage">("trips")
+  const [closingDate, setClosingDate] = useState(() => store.today())
 
   // ---- Charge logistique state ----
   const [chargeForm, setChargeForm] = useState({
@@ -751,9 +752,10 @@ export default function BODispatch({ user }: Props) {
   return (
     <div className="flex flex-col gap-5">
       {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-xl bg-muted w-fit">
+      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-muted w-fit">
         {[
-          { id: "trips" as const, label: "Trips & Dispatch", labelAr: "الرحلات" },
+          { id: "trips" as const, label: "Tournées actives", labelAr: "الرحلات" },
+          { id: "bouclage" as const, label: "Bouclage des tournées", labelAr: "إقفال الرحلات" },
           { id: "historique" as const, label: "Historique", labelAr: "الأرشيف" },
           { id: "livreurs" as const, label: "Livreurs", labelAr: "السائقون" },
           { id: "transporteurs" as const, label: "Transporteurs", labelAr: "شركات النقل" },
@@ -985,6 +987,53 @@ export default function BODispatch({ user }: Props) {
           ) : activeTrips.map(renderTrip)}
         </div>
       )}
+
+      {activeTab === "bouclage" && (() => {
+        const deliveryNotes = store.getBonsLivraison()
+        const closingTrips = finishedTrips.filter(trip => !closingDate || trip.date.slice(0, 10) === closingDate)
+        const notesByTrip = new Map<string, typeof deliveryNotes>()
+        for (const note of deliveryNotes) {
+          const notes = notesByTrip.get(note.tripId) ?? []
+          notes.push(note)
+          notesByTrip.set(note.tripId, notes)
+        }
+        return (
+          <section aria-labelledby="trip-closing-heading" className="rounded-2xl border border-border bg-card p-4 space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="trip-closing-heading" className="text-xl font-bold">Bouclage des tournées</h2>
+                <p className="text-sm text-muted-foreground">Tournées terminées et rapprochement des bons de livraison.</p>
+              </div>
+              <label className="text-sm">Date de tournée
+                <input type="date" value={closingDate} onChange={event => setClosingDate(event.target.value)} className="ml-2 rounded-lg border border-border bg-background p-2" />
+              </label>
+            </div>
+            {closingTrips.length === 0 ? <p className="text-sm text-muted-foreground">Aucune tournée terminée pour cette période.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-muted text-muted-foreground"><tr>{["Tournée", "Livreur", "Commandes", "BL livrés", "BL en retour", "BL encaissés", "Commandes sans BL"].map(label => <th key={label} scope="col" className="whitespace-nowrap p-2">{label}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {closingTrips.map(trip => {
+                      const notes = notesByTrip.get(trip.id) ?? []
+                      const covered = new Set(notes.flatMap(note => note.commandeIds?.length ? note.commandeIds : [note.commandeId]))
+                      const missing = trip.commandeIds.filter(id => !covered.has(id)).length
+                      return <tr key={trip.id}>
+                        <th scope="row" className="p-2">{trip.id}</th><td className="p-2">{trip.livreurNom}</td>
+                        <td className="p-2">{trip.commandeIds.length}</td>
+                        <td className="p-2">{notes.filter(note => note.statutLivraison === "livre").length}</td>
+                        <td className="p-2">{notes.filter(note => note.statutLivraison === "retour" || note.statut === "retour_partiel").length}</td>
+                        <td className="p-2">{notes.filter(note => note.statut === "encaissé").length}</td>
+                        <td className={missing ? "p-2 font-semibold text-amber-700" : "p-2"}>{missing}</td>
+                      </tr>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">Les compteurs reposent sur les statuts des BL. Les encaissements partiels figurent dans le registre de caisse.</p>
+          </section>
+        )
+      })()}
 
       {/* ====== HISTORIQUE (trips termines) ====== */}
       {activeTab === "historique" && (
