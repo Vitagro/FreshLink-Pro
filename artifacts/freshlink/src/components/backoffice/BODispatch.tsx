@@ -991,6 +991,16 @@ export default function BODispatch({ user }: Props) {
       {activeTab === "bouclage" && (() => {
         const deliveryNotes = store.getBonsLivraison()
         const closingTrips = finishedTrips.filter(trip => !closingDate || trip.date.slice(0, 10) === closingDate)
+        const canViewCash = hasPermission(user.role, "voir_cash")
+        const cashByNote = new Map<string, number>()
+        if (canViewCash) {
+          const deliveryNoteIds = new Set(deliveryNotes.map(note => note.id))
+          for (const entry of store.getCaisseEntries()) {
+            const reference = entry.reference?.trim()
+            if (entry.type !== "entree" || entry.categorie !== "vente" || !reference || !deliveryNoteIds.has(reference) || !Number.isFinite(entry.montant)) continue
+            cashByNote.set(reference, (cashByNote.get(reference) ?? 0) + Math.round(entry.montant * 100))
+          }
+        }
         const notesByTrip = new Map<string, typeof deliveryNotes>()
         for (const note of deliveryNotes) {
           const notes = notesByTrip.get(note.tripId) ?? []
@@ -1011,7 +1021,7 @@ export default function BODispatch({ user }: Props) {
             {closingTrips.length === 0 ? <p className="text-sm text-muted-foreground">Aucune tournée terminée pour cette période.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-muted text-muted-foreground"><tr>{["Tournée", "Livreur", "Commandes", "BL livrés", "BL en retour", "BL encaissés", "Commandes sans BL"].map(label => <th key={label} scope="col" className="whitespace-nowrap p-2">{label}</th>)}</tr></thead>
+                  <thead className="bg-muted text-muted-foreground"><tr>{["Tournée", "Livreur", "Commandes", "BL livrés", "BL en retour", "BL encaissés", "Caisses sur BL", "Commandes sans BL", ...(canViewCash ? ["Espèces rapprochées (MAD)"] : [])].map(label => <th key={label} scope="col" className="whitespace-nowrap p-2">{label}</th>)}</tr></thead>
                   <tbody className="divide-y divide-border">
                     {closingTrips.map(trip => {
                       const notes = notesByTrip.get(trip.id) ?? []
@@ -1023,14 +1033,18 @@ export default function BODispatch({ user }: Props) {
                         <td className="p-2">{notes.filter(note => note.statutLivraison === "livre").length}</td>
                         <td className="p-2">{notes.filter(note => note.statutLivraison === "retour" || note.statut === "retour_partiel").length}</td>
                         <td className="p-2">{notes.filter(note => note.statut === "encaissé").length}</td>
+                        <td className="p-2">{notes.reduce((sum, note) => sum + (note.nbCaisseGros ?? 0) + (note.nbCaisseDemi ?? 0), 0)}</td>
                         <td className={missing ? "p-2 font-semibold text-amber-700" : "p-2"}>{missing}</td>
+                        {canViewCash && <td className="p-2">{notes.some(note => cashByNote.has(note.id))
+                          ? (notes.reduce((sum, note) => sum + (cashByNote.get(note.id) ?? 0), 0) / 100).toLocaleString("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                          : "—"}</td>}
                       </tr>
                     })}
                   </tbody>
                 </table>
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Les compteurs reposent sur les statuts des BL. Les encaissements partiels figurent dans le registre de caisse.</p>
+            <p className="text-xs text-muted-foreground">Les caisses sont comptées sur les BL. {canViewCash && "Les espèces rapprochées incluent les paiements partiels dont la référence correspond exactement à un BL de la tournée."}</p>
           </section>
         )
       })()}
