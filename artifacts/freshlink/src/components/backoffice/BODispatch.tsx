@@ -1001,6 +1001,22 @@ export default function BODispatch({ user }: Props) {
             cashByNote.set(reference, (cashByNote.get(reference) ?? 0) + Math.round(entry.montant * 100))
           }
         }
+        const bankByTrip = new Map<string, { cheque: number; virement: number; ambiguous: number }>()
+        if (canViewCash) {
+          const tripByNote = new Map(deliveryNotes.map(note => [note.id, note.tripId]))
+          for (const payment of store.getReglementsCV()) {
+            if (payment.statut !== "encaisse" || !Number.isFinite(payment.montant) || payment.montant <= 0) continue
+            const linkedTrips = new Set((payment.blIds ?? []).map(id => tripByNote.get(id)))
+            for (const tripId of linkedTrips) {
+              if (!tripId) continue
+              const totals = bankByTrip.get(tripId) ?? { cheque: 0, virement: 0, ambiguous: 0 }
+              if (linkedTrips.size > 1) totals.ambiguous += 1
+              else if (payment.type === "cheque" || payment.type === "virement") totals[payment.type] += Math.round(payment.montant * 100)
+              bankByTrip.set(tripId, totals)
+            }
+          }
+        }
+        const formatMad = (cents: number) => (cents / 100).toLocaleString("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         const notesByTrip = new Map<string, typeof deliveryNotes>()
         for (const note of deliveryNotes) {
           const notes = notesByTrip.get(note.tripId) ?? []
@@ -1021,10 +1037,11 @@ export default function BODispatch({ user }: Props) {
             {closingTrips.length === 0 ? <p className="text-sm text-muted-foreground">Aucune tournée terminée pour cette période.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-muted text-muted-foreground"><tr>{["Tournée", "Livreur", "Commandes", "BL livrés", "BL en retour", "BL encaissés", "Caisses sur BL", "Commandes sans BL", ...(canViewCash ? ["Espèces rapprochées (MAD)"] : [])].map(label => <th key={label} scope="col" className="whitespace-nowrap p-2">{label}</th>)}</tr></thead>
+                  <thead className="bg-muted text-muted-foreground"><tr>{["Tournée", "Livreur", "Commandes", "BL livrés", "BL en retour", "BL encaissés", "Caisses sur BL", "Commandes sans BL", ...(canViewCash ? ["Espèces rapprochées (MAD)", "Chèques encaissés (MAD)", "Virements encaissés (MAD)", "Règlements à ventiler"] : [])].map(label => <th key={label} scope="col" className="whitespace-nowrap p-2">{label}</th>)}</tr></thead>
                   <tbody className="divide-y divide-border">
                     {closingTrips.map(trip => {
                       const notes = notesByTrip.get(trip.id) ?? []
+                      const bank = bankByTrip.get(trip.id)
                       const covered = new Set(notes.flatMap(note => note.commandeIds?.length ? note.commandeIds : [note.commandeId]))
                       const missing = trip.commandeIds.filter(id => !covered.has(id)).length
                       return <tr key={trip.id}>
@@ -1038,13 +1055,18 @@ export default function BODispatch({ user }: Props) {
                         {canViewCash && <td className="p-2">{notes.some(note => cashByNote.has(note.id))
                           ? (notes.reduce((sum, note) => sum + (cashByNote.get(note.id) ?? 0), 0) / 100).toLocaleString("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                           : "—"}</td>}
+                        {canViewCash && <>
+                          <td className="p-2">{bank?.cheque ? formatMad(bank.cheque) : "—"}</td>
+                          <td className="p-2">{bank?.virement ? formatMad(bank.virement) : "—"}</td>
+                          <td className="p-2">{bank?.ambiguous || "—"}</td>
+                        </>}
                       </tr>
                     })}
                   </tbody>
                 </table>
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Les caisses sont comptées sur les BL. {canViewCash && "Les espèces rapprochées incluent les paiements partiels dont la référence correspond exactement à un BL de la tournée."}</p>
+            <p className="text-xs text-muted-foreground">Les caisses sont comptées sur les BL. {canViewCash && "Les espèces incluent les paiements partiels référencés à un BL. Les chèques et virements encaissés sont rapprochés si tous leurs BL appartiennent à la même tournée."}</p>
           </section>
         )
       })()}
