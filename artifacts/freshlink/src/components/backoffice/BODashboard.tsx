@@ -732,7 +732,7 @@ export default function BODashboard({ user }: Props) {
                 sub2: canCompareDays && <Delta current={visitesToday} previous={visitesLastWk} label="vs S-1" />,
               },
               { label: "Retours · période",  v: KG(totalRetourKgToday), clr: "text-red-600", sub: null, sub2: null },
-              { label: "Taux retour",     v: `${tauxRetour}%`, clr: tauxRetour > 10 ? "text-red-600" : tauxRetour > 5 ? "text-amber-600" : "text-emerald-600", sub: null, sub2: null },
+              { label: "Taux retour · toutes dates",     v: `${tauxRetour}%`, clr: tauxRetour > 10 ? "text-red-600" : tauxRetour > 5 ? "text-amber-600" : "text-emerald-600", sub: null, sub2: null },
               { label: "En attente · toutes dates", v: String(cmdsEnAttente), clr: "text-yellow-600", sub: null, sub2: null },
               ...(crossdock ? [] : [{ label: "Stock faible", v: String(stockFaible), clr: stockFaible > 0 ? "text-red-600" : "text-emerald-600", sub: null, sub2: null }]),
             ].map(k => (
@@ -758,21 +758,21 @@ export default function BODashboard({ user }: Props) {
           )}
 
           {/* ── Tournees du Jour ───────────────────────────────── */}
-          {visitesTodayList.length > 0 && (
+          {orderScope === "real" && (
             <div className="rounded-2xl overflow-hidden bg-card border border-border">
               <div className="px-4 py-3 flex items-center justify-between flex-wrap gap-2 border-b border-border">
                 <div className="flex items-center gap-2">
                   <svg className="w-4 h-4 shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                   </svg>
-                  <h3 className="text-sm font-bold text-foreground">{label("Tournées du Jour", "جولات اليوم")}</h3>
+                  <h3 className="text-sm font-bold text-foreground">{label("Conversion par prévendeur", "التحويل حسب مندوب المبيعات")}</h3>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">
-                    {tauxConversionJ}% conversion
+                    {visitesTodayList.length ? `${tauxConversionJ} %` : "N/D"}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {visitesTodayList.length} visite(s) · {visitesTodayCommandes} commande(s)
+                    {visitesTodayList.length} visite(s) · {visitesTodayCommandes} visite(s) avec commande
                   </span>
                 </div>
               </div>
@@ -782,12 +782,15 @@ export default function BODashboard({ user }: Props) {
                     <tr className="bg-muted/50 border-b border-border">
                       <th className="text-left px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Prévendeur</th>
                       <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Visites</th>
-                      <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Commandes</th>
+                      <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Visites avec commande</th>
                       <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sans cmd</th>
                       <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Taux</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
+                    {pvTourneesArr.length === 0 && (
+                      <tr><td colSpan={5} className="px-4 py-5 text-center text-muted-foreground">Aucune visite enregistrée sur cet appareil pour la période.</td></tr>
+                    )}
                     {pvTourneesArr.map((pv, i) => {
                       const taux = pv.visites > 0 ? Math.round((pv.commandes / pv.visites) * 100) : 0
                       return (
