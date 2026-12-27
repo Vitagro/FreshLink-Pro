@@ -18,7 +18,7 @@ Accéder à http://127.0.0.1:4174 et se connecter avec l'identifiant manager et 
 
 - Stockage SQLite local, journal WAL, verrou d'écriture, transaction atomique stock/état/outbox, paramètres SQL, idempotence et journal des actions avec identifiant utilisateur.
 - Sessions opaques aléatoires hachées, mots de passe scrypt salés, expiration 8h, révocation et limitation d'essais. Cookie HttpOnly/SameSite Strict et contrôle d'origine/CSRF. HTTP loopback uniquement : ne pas publier ou activer un proxy Internet.
-- L'outbox locale est consultable par le manager via GET /api/outbox ; les événements demeurent dans SQLite après redémarrage. Aucun envoi externe, accusé de réception ni file de livraison/retry n'est implémenté.
+- L'outbox locale est consultable par le manager via GET /api/outbox ; les événements demeurent dans SQLite après redémarrage. Une file durable par destination est consultable via GET /api/deliveries. Le moteur local permet un bail exclusif de 30 secondes, acquittement, reprise après expiration, cinq tentatives, backoff et état dead. Ses tests simulent les acquittements sans transfert réseau. Aucun envoi externe, worker réseau, ordre garanti entre destinations, consommateur externe ou procédure de réconciliation n'est encore implémenté.
 - État du domaine stocké comme document JSON par périmètre, application monoposte/pilote avec transactions SQLite. Ce n'est ni le schéma PostgreSQL normalisé de production ni une isolation RLS. Le fichier et ses journaux doivent rester privés. Ne pas ajouter ces fichiers à Git.
 - Simulation WCS exclusive et tarif Billing fictif. Les données clients et équipements réels sont interdits dans ce pilote.
 
