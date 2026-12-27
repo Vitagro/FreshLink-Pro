@@ -9,16 +9,16 @@ const id = v => typeof v === 'string' && v.trim() && v.length <= 80;
 const qty = v => Number.isSafeInteger(v) && v > 0 && v <= 10000;
 const roles = {manager:['receive','order','release','schedule','simulate','ship','deliver','bill'],operator:['receive','schedule','simulate','ship'],sales:['order','release'],transport:['deliver'],finance:['bill'],viewer:[]};
 const copy = structuredClone;
-export function createDemo(scope, clock=Date.now) {
+export function createDemo(scope, clock=Date.now, persistence={}) {
   if(!scope || !id(scope.tenantId) || !id(scope.siteId)) fail('INVALID_SCOPE');
   const trusted = Object.freeze({tenantId:scope.tenantId,siteId:scope.siteId});
-  let state = {stock:[],orders:[],missions:[],events:[],ledger:[],deliveries:[],charges:[],audit:[],requests:[]};
+  let state = persistence.initial ? copy(persistence.initial) : {stock:[],orders:[],missions:[],events:[],ledger:[],deliveries:[],charges:[],audit:[],requests:[]};
   const within = p => p && p.tenantId===trusted.tenantId && p.siteId===trusted.siteId && Object.hasOwn(roles,p.role);
   const auth = (p,action) => {if(!within(p)) fail('FORBIDDEN'); if(action&&!roles[p.role].includes(action)) fail('FORBIDDEN');};
   function execute(p,action,input,key) {
     auth(p,action);
     if(!id(key)||!input||typeof input!=='object'||Array.isArray(input)) fail('INVALID_REQUEST');
-    const signature=JSON.stringify([p.role,action,input]);
+    const signature=JSON.stringify([p.userId??null,p.role,action,input]);
     const existing=state.requests.find(x=>x.key===key);
     if(existing){if(existing.signature!==signature) fail('IDEMPOTENCY_CONFLICT'); return copy(existing.result);}
     const s=copy(state), now=clock();
@@ -69,8 +69,9 @@ export function createDemo(scope, clock=Date.now) {
       // Demonstration rate only: 250 centimes MAD/unit, not a real contract or invoice.
       const c={orderId:o.id,quantity:o.quantity,rateMinor:250,totalMinor:o.quantity*250,currency:'MAD',status:'simulation'};s.charges.push(c);o.status='billed';event(o,'billing.charge.created',c);result=c;
     } else fail('UNKNOWN_ACTION');
-    s.audit.push({action,role:p.role,at:now,key});
+    s.audit.push({action,role:p.role,userId:p.userId??null,at:now,key});
     s.requests.push({key,signature,result:copy(result)});
+    if(persistence.commit) persistence.commit(copy(s));
     state=s;return copy(result);
   }
   function view(p){auth(p);const {requests,...visible}=copy(state);return {...visible,metrics:{onHand:state.stock.reduce((a,r)=>a+r.onHand,0),reserved:state.stock.reduce((a,r)=>a+r.reserved,0),openOrders:state.orders.filter(o=>!['delivered','billed'].includes(o.status)).length,simulatedChargesMinor:state.charges.reduce((a,c)=>a+c.totalMinor,0)}};}
