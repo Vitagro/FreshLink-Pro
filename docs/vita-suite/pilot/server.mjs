@@ -36,6 +36,7 @@ export function makePilotServer(store){
    const principal=store.session(token);
    if(req.method==='GET'&&path==='/api/state')return json(200,{state:store.view(token),token:csrf(token),principal});
    if(req.method==='GET'&&path==='/api/outbox')return json(200,{events:store.events(token)});
+   if(req.method==='GET'&&path==='/api/deliveries')return json(200,{deliveries:store.deliveryStatus(token)});
    if(req.method==='POST'&&path==='/api/command'){
     if(req.headers['x-demo-token']!==csrf(token)||!req.headers['content-type']?.startsWith('application/json'))return json(403,{error:'FORBIDDEN'});
     const {action,input,key}=JSON.parse(await readBody());const result=store.execute(token,action,input,key);return json(200,{result,state:store.view(token)});
