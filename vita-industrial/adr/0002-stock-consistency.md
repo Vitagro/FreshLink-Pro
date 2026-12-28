@@ -12,7 +12,7 @@
 - Comptage optimiste snapshot_version: toute réservation ou mouvement remet en cause le snapshot; réconciliation refuse une quantité inférieure au réservé. Annulation explicite d'un cycle périmé.
 - Idempotence par site et clé, comparaison opération + payload + identité DB. Le trace_id initial reste le trace de l'événement en cas de retry. Une erreur annule aussi le claim, le ledger et l'outbox.
 - Outbox: workers revendiquent un bail et un jeton par SELECT FOR UPDATE SKIP LOCKED; ACK/NACK refusés si le bail a expiré ou été repris. Backoff borné, DLQ à 10 tentatives. Le relay futur doit publier l'enveloppe v1 (event_id comme idempotency_key et Nats-Msg-Id; created_at comme occurred_at; subject calculé par Go), attendre l'ACK JetStream, ensuite acquitter le bail. Un crash après publish et avant ACK autorise une rediffusion: inbox déduplique selon tenant/site/consumer/event.
-- Le noyau transactionnel ne fournit pas encore de stratégie multi-entrepôts: les lignes sont site-scopées; le planificateur WMS de phase 3 fractionnera les commandes entre sites dans une transaction ordonnée ou une saga de réservations compensées, avec référence ERP tenant-wide.
+- Le noyau transactionnel ne fournit pas encore de stratégie multi-entrepôts: le budget network_demand est tenant-scopé, lié aux lignes site-scopées avec un contrôle de somme verrouillé. Le planificateur WMS de phase 3 fractionnera les commandes entre sites dans une transaction ordonnée ou une saga de réservations compensées, avec référence ERP tenant-wide.
 - Les règles d'affinité et compatibilité ainsi que capacités sont modélisées; validation compatibilité/capacité existe, l'optimiseur putaway et score d'affinité appartiennent au cœur WMS suivant.
 
 ## Exploitation
