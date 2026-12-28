@@ -1,0 +1,68 @@
+name: vita-industrial
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_DB: vita
+      POSTGRES_USER: vita_migrator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vita_migrator -d vita"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    image: postgres:17.7-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: vita
+      PGUSER: vita_migrator
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./db:/work/db:ro
+    entrypoint: ["/bin/sh", "/work/db/scripts/migrate.sh"]
+  nats:
+    image: nats:2.11.8-alpine
+    # Internal-only on a trusted Docker network; no unauthenticated public port.
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - natsdata:/data
+    restart: unless-stopped
+  otel:
+    image: otel/opentelemetry-collector:0.140.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./ops/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    restart: unless-stopped
+  db-test:
+    image: postgres:17.7-alpine
+    profiles: ["test"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGUSER: vita_migrator
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: postgres
+    volumes:
+      - ./db:/work/db:ro
+    entrypoint: ["/bin/sh", "/work/db/scripts/test.sh"]
+  contract-test:
+    image: golang:1.25-alpine
+    profiles: ["test"]
+    working_dir: /src
+    volumes:
+      - ./:/src:ro
+    command: ["go", "test", "./..."]
+volumes:
+  pgdata:
+  natsdata:
