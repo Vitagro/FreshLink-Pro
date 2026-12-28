@@ -1,3 +1,5 @@
+> **Phase 3–5 runtime:** see [RUNTIME.md](RUNTIME.md) for service startup, tests, load and qualification limitations. This original section records phase 1–2.
+
 # Vita Industrial Logistics — phase 1–2
 Socle distinct de FreshLink et de la démo statique. **Pas de prototype UI; pas de données réelles; pas de déploiement cloud.** Les fonctions PostgreSQL sont une couche de transactions réelle, pas des endpoints CRUD.
 
