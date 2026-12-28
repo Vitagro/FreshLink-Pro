@@ -53,10 +53,29 @@ func (e Envelope) Validate() error {
  case StockReceive,StockReserve,StockRelease,StockShip,StockCount,StockTransferOut,StockTransferIn:
   if e.LPNID==nil { return errors.New("stock event requires lpn_id") }
   var p StockPayload
+  if err:=requiredFields(raw,"balance_id","sku_id","lot_id","lpn_id","on_hand","reserved","version","delta_on_hand","delta_reserved");err!=nil{return err}
   if err:=decodeStrict(raw,&p);err!=nil{return err}
   if !p.BalanceID.valid() || !p.SKUID.valid() || !p.LotID.valid() || p.LPNID!=*e.LPNID || p.OnHand<0 || p.Reserved<0 || p.Reserved>p.OnHand || p.OnHand>1_000_000_000_000 || p.Version<1 || (p.DeltaOnHand==0 && p.DeltaReserved==0) {return errors.New("invalid stock payload")}
- case MissionScheduled,EquipmentCommand,EquipmentAck,EquipmentNack:
-  if e.LPNID==nil || e.TaskID==nil {return errors.New("execution event requires task_id and lpn_id")}
+ case MissionScheduled:
+  if e.LPNID==nil || e.TaskID==nil {return errors.New("mission requires task_id and lpn_id")}
+  var p MissionPayload
+  if err:=requiredFields(raw,"mission_id","zone_id","destination","units","priority","deadline");err!=nil{return err}
+  if err:=decodeStrict(raw,&p);err!=nil{return err}
+  if !p.MissionID.valid() || p.MissionID!=*e.TaskID || !p.ZoneID.valid() || !keyPattern.MatchString(p.Destination) || p.Units<1 || p.Units>1_000_000_000_000 || p.Deadline.IsZero(){return errors.New("invalid mission payload")}
+ case EquipmentCommand:
+  if e.LPNID==nil || e.TaskID==nil {return errors.New("command requires task_id and lpn_id")}
+  var p EquipmentCommandPayload
+  if err:=requiredFields(raw,"command_id","equipment_id","operation","destination","attempt","deadline");err!=nil{return err}
+  if err:=decodeStrict(raw,&p);err!=nil{return err}
+  if !p.CommandID.valid() || !p.EquipmentID.valid() || !keyPattern.MatchString(p.Destination) || p.Attempt<1 || p.Attempt>10 || p.Deadline.IsZero(){return errors.New("invalid equipment command payload")}
+  switch p.Operation {case "route","move","sort","lift","print","scan": default:return errors.New("unsupported equipment operation")}
+ case EquipmentAck,EquipmentNack:
+  if e.LPNID==nil || e.TaskID==nil {return errors.New("result requires task_id and lpn_id")}
+  var p EquipmentResultPayload
+  if err:=requiredFields(raw,"command_id","equipment_id","attempt","code");err!=nil{return err}
+  if err:=decodeStrict(raw,&p);err!=nil{return err}
+  if !p.CommandID.valid() || !p.EquipmentID.valid() || p.Attempt<1 || p.Attempt>10 || !keyPattern.MatchString(p.Code){return errors.New("invalid equipment result payload")}
+  if e.Type==EquipmentAck && p.Code!="ACK" || e.Type==EquipmentNack && p.Code=="ACK" {return errors.New("inconsistent acknowledgement")}
  default: return fmt.Errorf("unsupported event type %q",e.Type)
  }
  return nil
@@ -72,6 +91,34 @@ type StockPayload struct {
  DeltaOnHand int64 `json:"delta_on_hand"`
  DeltaReserved int64 `json:"delta_reserved"`
 }
+type MissionPayload struct {
+ MissionID UUID `json:"mission_id"`
+ ZoneID UUID `json:"zone_id"`
+ Destination string `json:"destination"`
+ Units int64 `json:"units"`
+ Priority int32 `json:"priority"`
+ Deadline time.Time `json:"deadline"`
+}
+type EquipmentCommandPayload struct {
+ CommandID UUID `json:"command_id"`
+ EquipmentID UUID `json:"equipment_id"`
+ Operation string `json:"operation"`
+ Destination string `json:"destination"`
+ Attempt int `json:"attempt"`
+ Deadline time.Time `json:"deadline"`
+}
+type EquipmentResultPayload struct {
+ CommandID UUID `json:"command_id"`
+ EquipmentID UUID `json:"equipment_id"`
+ Attempt int `json:"attempt"`
+ Code string `json:"code"`
+}
+func requiredFields(raw []byte,names ...string) error {
+ var fields map[string]json.RawMessage
+ if err:=json.Unmarshal(raw,&fields);err!=nil{return err}
+ for _,name:=range names {v,ok:=fields[name];if !ok || bytes.Equal(bytes.TrimSpace(v),[]byte("null")) {return fmt.Errorf("missing required field %q",name)}}
+ return nil
+}
 func decodeStrict(raw []byte,dst any) error {
  d:=json.NewDecoder(bytes.NewReader(raw)); d.DisallowUnknownFields()
  if err:=d.Decode(dst);err!=nil{return err}
@@ -81,6 +128,7 @@ func decodeStrict(raw []byte,dst any) error {
 func Decode(data []byte) (Envelope,error) {
  var e Envelope
  if len(data)>131072 {return e,errors.New("envelope too large")}
+ if err:=requiredFields(data,"version","event_id","tenant_id","site_id","trace_id","idempotency_key","type","occurred_at","payload");err!=nil{return e,err}
  if err:=decodeStrict(data,&e);err!=nil{return e,err}
  return e,e.Validate()
 }
