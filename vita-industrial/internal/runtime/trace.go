@@ -1,0 +1,6 @@
+package runtime
+import("bytes";"encoding/json";"fmt";"net/http";"os";"strings";"time")
+type span struct{TraceId string `json:"traceId"`; SpanId string `json:"spanId"`;Name string `json:"name"`;Kind int `json:"kind"`;Start string `json:"startTimeUnixNano"`;End string `json:"endTimeUnixNano"`;Status map[string]int `json:"status"`}
+var spans=make(chan struct{service string;s span},1024)
+func init(){go func(){for x:=range spans{u:=os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT");if u==""{continue};p:=map[string]any{"resourceSpans":[]any{map[string]any{"resource":map[string]any{"attributes":[]any{map[string]any{"key":"service.name","value":map[string]string{"stringValue":x.service}}}},"scopeSpans":[]any{map[string]any{"scope":map[string]string{"name":"vita-industrial"},"spans":[]span{x.s}}}}}};b,_:=json.Marshal(p);c:=http.Client{Timeout:time.Second};r,e:=c.Post(strings.TrimRight(u,"/")+"/v1/traces","application/json",bytes.NewReader(b));if e==nil{r.Body.Close()}}}()}
+func Trace(service,name,trace string,start time.Time,err error){code:=1;if err!=nil{code=2};x:=span{strings.ReplaceAll(trace,"-",""),strings.ReplaceAll(UUID(),"-","")[:16],name,1,fmt.Sprint(start.UnixNano()),fmt.Sprint(time.Now().UnixNano()),map[string]int{"code":code}};select{case spans<-struct{service string;s span}{service,x}:default:}}
