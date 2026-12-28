@@ -9,3 +9,4 @@ export PGDATABASE="$name"
 /bin/sh /work/db/scripts/migrate.sh
 psql -X -v ON_ERROR_STOP=1 -f /work/db/tests/invariants.sql
 /bin/sh /work/db/tests/concurrency.sh
+psql -X -v ON_ERROR_STOP=1 -f /work/db/tests/execution.sql
