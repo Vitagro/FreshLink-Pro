@@ -62,7 +62,7 @@ services:
     working_dir: /src
     volumes:
       - ./:/src:ro
-    command: ["go", "test", "./..."]
+    command: ["/bin/sh", "-c", "cp -a /src /tmp/vita && cd /tmp/vita && go test -mod=mod ./..."]
 volumes:
   pgdata:
   natsdata:
