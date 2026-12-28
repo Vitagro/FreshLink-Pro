@@ -31,6 +31,25 @@ INSERT INTO lot(tenant_id,sku_id,lot_id,tracking,lot_code,expires_on)
  UNION ALL SELECT tenant_id,sku_id,'00000000-0000-0000-0000-000000000093'::uuid,'lot'::tracking,'EXPIRED',current_date-2 FROM sku;
 -- UNION expressions need explicit enum/uuid casts (INSERT target inference does not apply to UNION).
 
+-- Tenant-level ERP demand budget split across sites, before granting any planner API.
+INSERT INTO site(tenant_id,site_id,code,name,profile) VALUES
+ ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000013','DRY2','Second site test','dry_3pl');
+DO $$
+DECLARE t uuid:='00000000-0000-0000-0000-000000000001'; s1 uuid:='00000000-0000-0000-0000-000000000011'; s2 uuid:='00000000-0000-0000-0000-000000000013';
+ sk uuid:='00000000-0000-0000-0000-000000000081'; nd uuid; a uuid; b uuid;
+BEGIN
+ INSERT INTO vita.network_demand(tenant_id,sku_id,erp_system,erp_order_ref,erp_line_ref,demand) VALUES(t,sk,'test','NETWORK','1',10) RETURNING network_demand_id INTO nd;
+ INSERT INTO vita.warehouse_order(tenant_id,site_id,external_ref,sla_at) VALUES(t,s1,'NET-A',now()) RETURNING order_id INTO a;
+ INSERT INTO vita.warehouse_order(tenant_id,site_id,external_ref,sla_at) VALUES(t,s2,'NET-B',now()) RETURNING order_id INTO b;
+ INSERT INTO vita.order_line(tenant_id,site_id,order_id,sku_id,demand,network_demand_id) VALUES(t,s1,a,sk,6,nd);
+ BEGIN
+  INSERT INTO vita.order_line(tenant_id,site_id,order_id,sku_id,demand,network_demand_id) VALUES(t,s2,b,sk,5,nd);
+  RAISE EXCEPTION 'EXPECTED_NETWORK_BUDGET_FAILURE';
+ EXCEPTION WHEN check_violation THEN IF SQLERRM<>'NETWORK_DEMAND_EXCEEDED' THEN RAISE; END IF; END;
+ INSERT INTO vita.order_line(tenant_id,site_id,order_id,sku_id,demand,network_demand_id) VALUES(t,s2,b,sk,4,nd);
+ RAISE NOTICE 'PASS network demand budget across sites';
+END $$;
+
 SET SESSION AUTHORIZATION vita_stage12_test_actor;
 DO $$
 DECLARE t uuid:='00000000-0000-0000-0000-000000000001'; s uuid:='00000000-0000-0000-0000-000000000011';
