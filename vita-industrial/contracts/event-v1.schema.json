@@ -1,0 +1,16 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"urn:vita:contracts:event:v1",
+ "title":"Vita event envelope v1",
+ "type":"object","additionalProperties":false,
+ "required":["version","event_id","tenant_id","site_id","trace_id","idempotency_key","type","occurred_at","payload"],
+ "$defs":{"uuid":{"type":"string","format":"uuid","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$","not":{"const":"00000000-0000-0000-0000-000000000000"}},"stock":{"type":"object","additionalProperties":false,"required":["balance_id","sku_id","lot_id","lpn_id","on_hand","reserved","version","delta_on_hand","delta_reserved"],"properties":{"balance_id":{"$ref":"#/$defs/uuid"},"sku_id":{"$ref":"#/$defs/uuid"},"lot_id":{"$ref":"#/$defs/uuid"},"lpn_id":{"$ref":"#/$defs/uuid"},"on_hand":{"type":"integer","minimum":0,"maximum":1000000000000},"reserved":{"type":"integer","minimum":0,"maximum":1000000000000},"version":{"type":"integer","minimum":1},"delta_on_hand":{"type":"integer"},"delta_reserved":{"type":"integer"}}}},
+ "properties":{
+  "version":{"const":1},"event_id":{"$ref":"#/$defs/uuid"},"tenant_id":{"$ref":"#/$defs/uuid"},"site_id":{"$ref":"#/$defs/uuid"},"trace_id":{"$ref":"#/$defs/uuid"},"lpn_id":{"$ref":"#/$defs/uuid"},"task_id":{"$ref":"#/$defs/uuid"},
+  "idempotency_key":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"},
+  "occurred_at":{"type":"string","format":"date-time"},
+  "type":{"enum":["vita.wms.stock.receive.v1","vita.wms.stock.reserve.v1","vita.wms.stock.release.v1","vita.wms.stock.ship.v1","vita.wms.stock.count.v1","vita.wms.stock.transfer_out.v1","vita.wms.stock.transfer_in.v1","vita.wes.mission.scheduled.v1","vita.wcs.command.requested.v1","vita.wcs.command.ack.v1","vita.wcs.command.nack.v1"]},
+  "payload":{"type":"object"}
+ },
+ "allOf":[{"if":{"properties":{"type":{"pattern":"^vita\\.wms\\."}}},"then":{"required":["lpn_id"],"properties":{"payload":{"$ref":"#/$defs/stock"}}},"else":{"required":["lpn_id","task_id"]}}]
+}
