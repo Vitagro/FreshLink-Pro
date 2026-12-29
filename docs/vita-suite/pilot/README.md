@@ -41,3 +41,48 @@ Audit du code existant : `artifacts/api-server/src/lib/adminAuth.ts` valide un t
 - SSO avec fournisseur d'identité approuvé, droits tenant/site, revocations, rotation, HTTPS et cookies Secure ; pas de duplication des mots de passe réels.
 - Tests des réceptions partielles, expéditions partielles, annulations, retours, inventaires et unités ainsi que recette métier.
 - Déploiement après validation des sauvegardes, coûts, journalisation et rollback. WCS reste simulation jusqu'à qualification matérielle.
+
+## Transport réseau de recette (loopback uniquement)
+
+Le relais local `transport.mjs` transmet les événements de l'outbox aux
+boîtes de réception SQLite par HTTP signé. Les signatures HMAC couvrent la
+destination, l'horodatage, l'identifiant d'événement et les octets du corps.
+Le récepteur valide scope, type et fenêtre de cinq minutes, stocke avant
+l'ACK, rejette un même ID avec un corps différent et signe le reçu. Le
+relais refuse les redirections, les destinations hors loopback et les ACK
+non signés ou ne correspondant pas au message. Les tentatives sans
+confirmation utilisent les baux, backoffs et DLQ du pilote.
+
+Pour lancer une boîte fictive (exemple WMS), dans un terminal distinct :
+
+```sh
+export VITA_INBOX_DB="$HOME/vita-pilot/wms.sqlite"
+export VITA_INBOX_PORT=4181 VITA_TENANT=demo VITA_SITE=casablanca VITA_DESTINATION=wms
+# Générer un secret unique par boîte et le conserver dans un fichier privé de configuration.
+read -rs -p "Secret WMS (32+ caractères): " VITA_RECEIVER_SECRET; echo
+export VITA_RECEIVER_SECRET
+node docs/vita-suite/pilot/transport-cli.mjs inbox
+```
+
+Répéter avec ports, fichiers et secrets distincts pour erp, wes, wcs, tms,
+billing. Créer hors Git un fichier JSON privé (chmod 600), contenant pour
+chaque destination son objet `{"url":"http://127.0.0.1:4181/v1/receive","secret":"SECRET_WMS"}`
+avec le secret réellement saisi. Ne pas utiliser ces valeurs littérales en
+exploitation et ne pas exposer les ports au réseau. Pour traiter les
+événements éligibles (max. 1 000 tentatives par invocation) :
+
+```sh
+export VITA_DESTINATIONS_FILE="$HOME/vita-pilot/destinations.json"
+export VITA_USER_LOGIN=manager
+read -rs -p "Mot de passe pilote: " VITA_USER_PASSWORD; echo
+export VITA_USER_PASSWORD
+node docs/vita-suite/pilot/transport-cli.mjs drain
+unset VITA_USER_PASSWORD
+```
+
+Relancer après le backoff si une boîte était indisponible. Il ne s'agit pas
+d'adaptateurs certifiés vers FreshLink, Cargo Express ou Billing, ni de
+commandes WCS : les boîtes stockent uniquement les événements synthétiques.
+La réception métier atomique, la réconciliation, TLS, la rotation des clés,
+le worker de production, le SSO et l'intégration en préproduction restent
+des portes de validation séparées.
