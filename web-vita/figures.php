@@ -34,19 +34,28 @@ function validateNumbers($data,$erp=false){
 }
 function snapshot(){
  $now=time();
- $old=readData('cache');
+ $old=readData('sync-v2');
  if(($old['attempt']??0)>$now-300)return $old;
  $new=['attempt'=>$now,'values'=>$old['values']??null,'time'=>$old['time']??0,'error'=>true];
  if(function_exists('curl_init')){
   $ch=curl_init('https://erp.vita-agro.com/api/ext/public-stats');
-  curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5,CURLOPT_FAILONERROR=>true]);
+  curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>10,CURLOPT_FAILONERROR=>true]);
   $data=json_decode(curl_exec($ch)?:'null',true);
   $t=strtotime($data['generatedAt']??'')?:0;
-  if(($data['ok']??false)===true&&abs($now-$t)<900&&($v=validateNumbers($data['fresh']??[],true))){
-   $new=['attempt'=>$now,'values'=>$v,'time'=>$t,'error'=>false];
+  if(($data['ok']??false)===true&&($data['version']??0)===2&&abs($now-$t)<900){
+   $last=$data['lastDelivery']??null;
+   $new['lastDelivery']=$last;
+   if($data['stale']??true){
+    $new['stale']=true;
+    $new['error']=false;
+    $new['values']=null;
+    $new['time']=0;
+   }elseif(empty($data['incomplete'])&&($v=validateNumbers($data['fresh']??[],true))){
+    $new=['attempt'=>$now,'values'=>$v,'lastDelivery'=>$last,'time'=>$t,'error'=>false];
+   }
   }
  }
- putData('cache',$new);
+ putData('sync-v2',$new);
  return $new;
 }
 $post=$_SERVER['REQUEST_METHOD']==='POST';
@@ -61,7 +70,8 @@ if($post){
 }elseif($_SERVER['REQUEST_METHOD']!=='GET')failCode(405);
 $fp=fopen("$dir/lock",'c');
 if(!$fp||!flock($fp,LOCK_EX))failCode(503);
-$c=readData('config')??['manual'=>$defaults,'auto'=>[],'hidden'=>[],'version'=>0];
+$c=readData('config')??['manual'=>$defaults,'auto'=>array_keys($defaults),'hidden'=>[],'version'=>0];
+$c+=['since'=>'2026-03'];
 if($post&&($body['action']??'')==='save'){
  if(($body['version']??null)!==$c['version'])failCode(409);
  $v=validateNumbers($body['manual']??[]);
@@ -70,7 +80,9 @@ if($post&&($body['action']??'')==='save'){
   if(!is_array($body[$k]??null)||array_diff($body[$k],array_keys($defaults)))failCode(422);
  }
  if(array_diff($body['auto'],$c['auto'])&&snapshot()['error'])failCode(503);
- $c=['manual'=>$v,'auto'=>array_values($body['auto']),'hidden'=>array_values($body['hidden']),'version'=>$c['version']+1];
+ $since=$body['since']??$c['since'];
+ if(!is_string($since)||($since!==''&&!preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D',$since)))failCode(422);
+ $c=['since'=>$since,'manual'=>$v,'auto'=>array_values($body['auto']),'hidden'=>array_values($body['hidden']),'version'=>$c['version']+1];
  putData('config',$c);
 }
 $erp=($post||$c['auto'])?snapshot():null;
@@ -79,10 +91,11 @@ foreach($c['manual'] as $id=>$v){
  if(in_array($id,$c['hidden'],true))continue;
  $source='manual';
  if(in_array($id,$c['auto'],true)){
-  if(($erp['time']??0)>time()-86400){
+  $cutoff=(new DateTimeImmutable('today',new DateTimeZone('Africa/Casablanca')))->modify('-2 days')->format('Y-m-d');
+  if(($erp['time']??0)>time()-86400&&($erp['lastDelivery']??'')>=$cutoff&&!empty($erp['values'])){
    $v=$erp['values'][$id];$source=$erp['error']?'cached':'erp';
-  }else $source='fallback';
+  }else $source='manual';
  }
  $res[$id]=[$v,$source];
 }
-echo json_encode(['public'=>$res,'time'=>$c['auto']?$erp['time']:0]+($post?['config'=>$c,'preview'=>$erp]:[]));
+echo json_encode(['public'=>$res,'since'=>$c['since'],'sync'=>!$c['auto']?'manual':(!empty($erp['stale'])?'stale':($erp['error']?'offline':'ok')),'time'=>$c['auto']?$erp['time']:0]+($post?['config'=>$c,'preview'=>$erp]:[]));
