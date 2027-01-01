@@ -1,26 +1,39 @@
-#copyDesk{position:fixed;inset:0;margin:auto;box-sizing:border-box;padding:22px;width:min(96vw,1100px);max-width:1100px;max-height:95dvh;overflow:auto;border:0;border-radius:16px;background:#f5f7f3;color:#133c32;font:15px/1.4 system-ui;text-align:left}
-#copyDesk:has(form:not([hidden])){width:min(94vw,440px)}
-#copyDesk::backdrop{background:#001c17b8;backdrop-filter:blur(6px)}
-#copyDesk [hidden]{display:none!important}
-#copyDesk header,#copyDesk .actions,#copyDesk .options{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;position:static;background:none;padding:0;margin:0 0 12px;color:#133c32}
-#copyDesk h2{margin:2px 0;font:650 25px/1.15 system-ui;letter-spacing:-.03em;color:#133c32}
-#copyDesk small,#copyDesk article b{font:700 11px/1.4 system-ui;text-transform:uppercase;letter-spacing:.1em;color:#47655a}
-#copyDesk button,#copyDesk select,#copyDesk textarea,#copyDesk input{font:15px/1.4 system-ui;padding:9px;border:1px solid #cbd9d1;background:white;color:#102e26;border-radius:7px;box-sizing:border-box;min-width:0}
-#copyDesk input:not([type=checkbox]),#copyDesk select,#copyDesk textarea{width:100%;display:block;margin:5px 0}
-#copyDesk label{font-size:13px;font-weight:600;display:block;min-width:0}
-#copyDesk button{cursor:pointer;font-size:14px;font-weight:600}
-#copyDesk button:disabled{opacity:.48;cursor:default}
-#copyDesk .primary{color:white;background:#115340;padding:10px 18px;border:0}
-#copyDesk [data-close]{font-size:22px;line-height:1;padding:8px 12px}
-#copyDesk .filters{display:grid;grid-template-columns:1fr 1.1fr 1fr 1.45fr;gap:10px}
-#copyDesk .options{font-size:13px;margin:8px 0}
-#copyDesk a{color:#0e5741;text-decoration:underline}
-#copyDesk .edits{max-height:49dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #d4ded8;border-radius:10px;background:#fff}
-#copyDesk article{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:16px 18px;border-bottom:1px solid #d4ded8;content-visibility:auto;contain-intrinsic-size:auto 175px}
-#copyDesk article b{grid-column:1/-1}
-#copyDesk article button{padding:0;border:0;font-size:12px;color:#216149;text-decoration:underline}
-#copyDesk textarea{resize:vertical}
-#copyDesk .pending{border-color:#c68329;background:#fff9ee}
-#copyDesk .actions{justify-content:flex-end;margin:14px 0 0}
-#copyDesk [role=status]{color:#224c3a;margin:8px 0 0;font:14px/1.4 system-ui}
-@media(max-width:700px){#copyDesk{padding:12px}#copyDesk .filters{grid-template-columns:1fr 1fr}#copyDesk article{grid-template-columns:1fr;padding:12px}#copyDesk .edits{max-height:41dvh}#copyDesk .actions button{padding:9px 6px;font-size:12px}#copyDesk .actions{gap:6px}#copyDesk .filters label{font-size:12px}#copyDesk .actions .primary{flex:1}}
+:is(#copyDesk,#linkDesk){position:fixed;inset:0;margin:auto;box-sizing:border-box;padding:22px;width:min(96vw,1100px);max-width:1100px;max-height:95dvh;overflow:auto;border:0;border-radius:16px;background:#f5f7f3;color:#133c32;font:15px/1.4 system-ui;text-align:left}
+:is(#copyDesk,#linkDesk):has(form:not([hidden])){width:min(94vw,440px)}
+:is(#copyDesk,#linkDesk)::backdrop{background:#001c17b8;backdrop-filter:blur(6px)}
+:is(#copyDesk,#linkDesk) [hidden]{display:none!important}
+:is(#copyDesk,#linkDesk) header,:is(#copyDesk,#linkDesk) .actions,:is(#copyDesk,#linkDesk) .options{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;position:static;background:none;padding:0;margin:0 0 12px;color:#133c32}
+:is(#copyDesk,#linkDesk) h2{margin:2px 0;font:650 25px/1.15 system-ui;letter-spacing:-.03em;color:#133c32}
+:is(#copyDesk,#linkDesk) small,:is(#copyDesk,#linkDesk) article b{font:700 11px/1.4 system-ui;text-transform:uppercase;letter-spacing:.1em;color:#47655a}
+:is(#copyDesk,#linkDesk) button,:is(#copyDesk,#linkDesk) select,:is(#copyDesk,#linkDesk) textarea,:is(#copyDesk,#linkDesk) input{font:15px/1.4 system-ui;padding:9px;border:1px solid #cbd9d1;background:white;color:#102e26;border-radius:7px;box-sizing:border-box;min-width:0}
+:is(#copyDesk,#linkDesk) input:not([type=checkbox]),:is(#copyDesk,#linkDesk) select,:is(#copyDesk,#linkDesk) textarea{width:100%;display:block;margin:5px 0}
+:is(#copyDesk,#linkDesk) label{font-size:13px;font-weight:600;display:block;min-width:0}
+:is(#copyDesk,#linkDesk) button{cursor:pointer;font-size:14px;font-weight:600}
+:is(#copyDesk,#linkDesk) button:disabled{opacity:.48;cursor:default}
+:is(#copyDesk,#linkDesk) .primary{color:white;background:#115340;padding:10px 18px;border:0}
+:is(#copyDesk,#linkDesk) [data-close]{font-size:22px;line-height:1;padding:8px 12px}
+:is(#copyDesk,#linkDesk) .filters{display:grid;grid-template-columns:1fr 1.1fr 1fr 1.45fr;gap:10px}
+:is(#copyDesk,#linkDesk) .options{font-size:13px;margin:8px 0}
+:is(#copyDesk,#linkDesk) a{color:#0e5741;text-decoration:underline}
+:is(#copyDesk,#linkDesk) .edits{max-height:49dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #d4ded8;border-radius:10px;background:#fff}
+:is(#copyDesk,#linkDesk) article{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:16px 18px;border-bottom:1px solid #d4ded8;content-visibility:auto;contain-intrinsic-size:auto 175px}
+:is(#copyDesk,#linkDesk) article b{grid-column:1/-1}
+:is(#copyDesk,#linkDesk) article button{padding:0;border:0;font-size:12px;color:#216149;text-decoration:underline}
+:is(#copyDesk,#linkDesk) textarea{resize:vertical}
+:is(#copyDesk,#linkDesk) .pending{border-color:#c68329;background:#fff9ee}
+:is(#copyDesk,#linkDesk) .actions{justify-content:flex-end;margin:14px 0 0}
+:is(#copyDesk,#linkDesk) [role=status]{color:#224c3a;margin:8px 0 0;font:14px/1.4 system-ui}
+@media(max-width:700px){:is(#copyDesk,#linkDesk){padding:12px}:is(#copyDesk,#linkDesk) .filters{grid-template-columns:1fr 1fr}:is(#copyDesk,#linkDesk) article{grid-template-columns:1fr;padding:12px}:is(#copyDesk,#linkDesk) .edits{max-height:41dvh}:is(#copyDesk,#linkDesk) .actions button{padding:9px 6px;font-size:12px}:is(#copyDesk,#linkDesk) .actions{gap:6px}:is(#copyDesk,#linkDesk) .filters label{font-size:12px}:is(#copyDesk,#linkDesk) .actions .primary{flex:1}}
+#linkDesk{max-width:960px}
+#linkDesk .tabs,#linkDesk .pairs,#linkDesk .filters{display:grid;gap:12px;align-items:end;grid-template-columns:1fr 1fr}
+#linkDesk .tabs{grid-template-columns:1.15fr 1fr 1fr;margin-bottom:14px;align-items:center}
+#linkDesk .tabs button{margin-top:13px}
+#linkDesk .tabs button[aria-pressed=true]{color:white;background:#174737}
+#linkDesk .list{max-height:52dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #d4ded8;border-radius:10px;background:white;padding:16px}
+#linkDesk section,#linkDesk article{display:block;margin:0 0 15px;padding:0 0 15px;border-bottom:1px solid #d4ded8;content-visibility:visible;background:white;color:#133c32;text-align:left;overflow-wrap:anywhere}
+#linkDesk article button{padding:6px}
+#linkDesk h3{font:650 18px/1.25 system-ui;margin:0;color:#143d33}
+#linkDesk .list p{font:14px/1.45 system-ui;margin:7px 0 12px;color:#48615a;overflow-wrap:anywhere}
+#linkDesk .list .origin{font-size:13px;background:#f5f7f3;padding:7px}
+#linkDesk input:invalid{border-color:#bd5548;background:#fff8f6}
+@media(max-width:680px){#linkDesk .tabs{grid-template-columns:1fr 1fr;gap:6px}#linkDesk .tabs label{grid-column:1/-1}#linkDesk .tabs button{margin-top:0;font-size:13px;padding:8px 4px}#linkDesk .pairs,#linkDesk .filters{grid-template-columns:1fr;gap:4px}#linkDesk .list{max-height:46dvh;padding:12px}}

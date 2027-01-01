@@ -43,7 +43,8 @@
    const text=rec.value.trim()
    if(!/[\p{L}\p{N}]/u.test(text))return
    callback({key,group,kind,text},v=>{
-    const next=v===undefined?rec.value:rec.value.replace(text,()=>v)
+    let next=v===undefined?rec.value:rec.value.replace(text,()=>v)
+    if(!attr&&contacts)next=contacts.label(el,next)
     if(current!==next){if(attr)el.setAttribute(attr,next);else node.data=next}
     rec.out=next
    })
@@ -68,6 +69,8 @@
  if(window.__catalogBuild){
   window.__getCatalog=()=>{const a=[];collect(r=>a.push(r));return a};return
  }
+ const contacts=window.VitaDestinations?.init(site,page,trace)
+ let contactState={},linkPreview=null
  let config={},preview=null,started=false,scheduled=false
  let langWanted=new URLSearchParams(location.search).get('lang')
  if(!home){
@@ -101,6 +104,7 @@
   scheduled=false
   observer.disconnect()
   const lang=language(), values=(preview||config)[lang]||{}
+  contacts?.apply(linkPreview||contactState)
   collect((r,set)=>set(Object.hasOwn(values,r.key)?values[r.key]:undefined))
   observer.observe(document.body,{childList:true,subtree:true,characterData:true})
   observer.observe(root,{attributes:true,attributeFilter:['lang']})
@@ -112,7 +116,7 @@
    if(home&&language()!==lang){
     const key={agro:'vac_site_v1',fresh:'vf_site_v1',logi:'vlogi_lang',trad:'vtrad_lang',stores:'vstores_lang'}[site]
     let previous
-    try{if(key&&preview)previous=localStorage.getItem(key)}catch{}
+    try{if(key&&(preview||linkPreview))previous=localStorage.getItem(key)}catch{}
     document.querySelector('[data-lang="'+lang+'"]')?.click()
     if(previous!==undefined)try{if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous)}catch{}
    }
@@ -127,7 +131,8 @@
   document.body.append(note)
   window.addEventListener('message',e=>{
    if(e.source!==window.opener||!['https://vita-agro.com','https://www.vita-agro.com'].includes(e.origin)||e.data?.ticket!==demo||e.data.doc!==name)return
-   preview=e.data.values;choose(e.data.lang);apply()
+   if(e.data.links)linkPreview=e.data.links;else preview=e.data.values
+   choose(e.data.lang);apply()
   })
   for(const origin of [central,'https://www.vita-agro.com'])window.opener.postMessage({ticket:demo,ready:name},origin)
  }
@@ -136,8 +141,8 @@
   try{
    const r=await fetch(source,{cache:'no-store',credentials:'omit'})
    if(!r.ok)return
-   const data=await r.json();config=data.values
-   if(!started&&home&&!preview&&!Object.keys(config.fr).length&&!Object.keys(config.en).length)return
+   const data=await r.json();config=data.values;contactState=data.links||{}
+   if(!started&&home&&!preview&&!data.links&&!Object.keys(config.fr).length&&!Object.keys(config.en).length)return
    started=true;apply()
   }catch{}
  }

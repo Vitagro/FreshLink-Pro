@@ -109,7 +109,7 @@
   try{
    const data=await request(doc,{action:'read'})
    populate(doc,data)
-   alertText('Les liens conservent leur destination. Les données FreshLink restent dans Indicateurs.')
+   alertText('Pour les destinations, ouvrez Liens et coordonnées. Pour les chiffres, ouvrez Indicateurs.')
    panel.hidden=false;form.hidden=true
   }catch(e){
    rollback();alertText(e.message)

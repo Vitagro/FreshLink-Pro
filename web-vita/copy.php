@@ -34,6 +34,9 @@ if($write){
  if($_SERVER['REQUEST_METHOD']!=='GET')stopCopy(405);
  header('Access-Control-Allow-Origin: *');
 }
+define('VITA_LINKS',true);
+require __DIR__.'/contacts.php';
+if($write&&substr($doc,0,6)==='links-')editContacts(substr($doc,6),$body);
 $catalog=json_decode(file_get_contents(__DIR__.'/wording.json'),true);
 if(!isset($catalog[$doc]))stopCopy(404);
 $rows=$catalog[$doc];
@@ -75,4 +78,8 @@ foreach($rows as $row){
 if(substr($doc,-6)!=='-index'){
  foreach(['fr','en'] as $i=>$lang)$state[$lang]+=array_column($rows,4+$i,$i);
 }
-echo json_encode(['values'=>['fr'=>(object)$state['fr'],'en'=>(object)$state['en']]],JSON_UNESCAPED_UNICODE);
+[$siteName,$pageName]=explode('-',$doc,2);
+$linkState=contactRead($siteName);
+$dest=[];
+foreach($linkState['buttons'] as $id=>$pair)if(strpos($id,$pageName.'|')===0)$dest[$id]=$pair;
+echo json_encode(['links'=>['contacts'=>(object)$linkState['contacts'],'buttons'=>(object)$dest],'values'=>['fr'=>(object)$state['fr'],'en'=>(object)$state['en']]],JSON_UNESCAPED_UNICODE);
