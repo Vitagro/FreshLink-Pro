@@ -24,9 +24,9 @@ function paint(){
   const since=data.since?new Date(data.since+'-01T12:00:00Z').toLocaleDateString(fr?'fr-FR':'en-GB',{month:'long',year:'numeric',timeZone:'UTC'}):''
   const caption=id==='daily'&&since?t('Depuis ','Since ')+since:''
   const info={manual:caption||'Vita Fresh',erp:'FreshLink · '+stamp,cached:t('Dernier relevé · ','Last reading · ')+stamp,fallback:t('Valeur manuelle · ERP indisponible','Manual · ERP unavailable')}
-  const autoLabels={daily:t('Moyenne par jour livr�','Average per delivery day'),monthly:t('Volume sur 30 jours','30-day volume'),clients:t('Clients livr�s sur 30 jours','Customers served in 30 days'),otif:t('Commandes livr�es / cl�tur�es','Delivered / closed orders')}
+  const autoLabels={daily:t('Moyenne par jour livré','Average per delivery day'),monthly:t('Volume sur 30 jours','30-day volume'),clients:t('Clients livrés sur 30 jours','Customers served in 30 days'),otif:t('Commandes livrées / clôturées','Delivered / closed orders')}
   const auto=source==='erp'||source==='cached'
-  for(const [tag,text] of [['strong',format(id,v)],['b',auto?autoLabels[id]:labels[id][fr?0:1]],['small',auto&&caption?caption+' � '+info[source]:info[source]]]){
+  for(const [tag,text] of [['strong',format(id,v)],['b',auto?autoLabels[id]:labels[id][fr?0:1]],['small',auto&&caption?caption+' · '+info[source]:info[source]]]){
    const el=document.createElement(tag);el.textContent=text;block.append(el)
   }
   grid.append(block)
@@ -76,7 +76,7 @@ form.onsubmit=async e=>{
   fields.innerHTML='<fieldset><legend>Mention sous les livraisons quotidiennes</legend><label>Depuis / Since <input type="month" min="2000-01" max="2099-12" id="sinceMonth"></label><button type="button" id="clearSince">Masquer la mention</button></fieldset><p>FreshLink · 30 jours glissants · actualisation toutes les 5 min. Si la dernière livraison remonte à plus de 2 jours, les valeurs manuelles sont affichées.</p><p id="syncState"></p>'+Object.keys(labels).map(id=>'<fieldset><legend>'+labels[id][0]+labels[id][2]+'</legend><label>Manuel <input type="number" id="num'+id+'" min="0" max="'+(id==='otif'?100:99999999)+'" step="'+(id==='clients'?1:0.001)+'" required value="'+config.manual[id]+'"></label><label><input type="checkbox" id="auto'+id+'" '+(config.auto.includes(id)?'checked':'')+'> Auto ERP · '+(p.stale?'manuel (ancien)':p.error?'indisponible':format(id,p.values[id]))+'</label><label><input type="checkbox" id="show'+id+'" '+(config.hidden.includes(id)?'':'checked')+'> Visible</label></fieldset>').join('')
   q('#sinceMonth').value=config.since
   q('#clearSince').onclick=()=>q('#sinceMonth').value=''
-  q('#syncState').textContent=p.error?'ERP indisponible':('Derni�re livraison : '+(p.lastDelivery?p.lastDelivery.split('-').reverse().join('/'):'aucune')+(p.stale?' � Donn�es anciennes, chiffres manuels conserv�s.':''))
+  q('#syncState').textContent=p.error?'ERP indisponible':('Dernière livraison : '+(p.lastDelivery?p.lastDelivery.split('-').reverse().join('/'):'aucune')+(p.stale?' · Données anciennes, chiffres manuels conservés.':''))
   msg.textContent=body.action==='save'?'Publié sur les deux sites.':'Vérifiez les valeurs ERP avant de cocher Auto.'
   btn.textContent='Publier sur les deux sites'
  }catch(err){msg.textContent=err.message}finally{btn.disabled=false}
