@@ -65,7 +65,7 @@ SQL);
     $d->exec('PRAGMA user_version=2');}$d->exec('COMMIT');}catch(Throwable $x){$d->exec('ROLLBACK');throw $x;}}
     return $d;
 }
-function q(PDO $d,string $sql,array $args=[]):PDOStatement{$s=$d->prepare($sql);$s->execute($args);return $s;}
+function q(PDO $d,string $sql,array $args=[]):PDOStatement{$s=$d->prepare($sql);foreach(array_values($args) as $i=>$v){$type=is_int($v)?PDO::PARAM_INT:($v===null?PDO::PARAM_NULL:(is_bool($v)?PDO::PARAM_BOOL:PDO::PARAM_STR));$s->bindValue($i+1,$v,$type);}$s->execute();return $s;}
 function one(PDO $d,string $sql,array $args=[]):array{$r=q($d,$sql,$args)->fetch();if(!$r)throw new DomainException('Enregistrement introuvable');return $r;}
 function tx(PDO $d,callable $f):mixed{$d->exec('BEGIN IMMEDIATE');try{$r=$f();$d->exec('COMMIT');return $r;}catch(Throwable $x){$d->exec('ROLLBACK');throw $x;}}
 function val(string $k,int $max=120):string{$s=trim((string)($_POST[$k]??''));if($s===''||strlen($s)>$max)throw new DomainException('Champ invalide : '.$k);return $s;}
