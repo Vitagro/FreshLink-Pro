@@ -1,0 +1,49 @@
+name: Vita public indicators
+on:
+  push:
+    branches: [main]
+    paths: [web-vita/**, .github/workflows/vita-indicators.yml]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-sites
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check web-vita/vita.js && php -l web-vita/figures.php && bash -n web-vita/install.sh
+      - name: Prepare SSH transport
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > ~/.ssh/known_hosts
+          test -s ~/.ssh/known_hosts
+      - name: Back up and publish public website files
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          stamp="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          remote="/home/u387018932/backups/sites/$stamp"
+          ssh=(sshpass -e ssh -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -p "$SSH_PORT" "$SSH_USER@$SSH_HOST")
+          scp=(sshpass -e scp -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -P "$SSH_PORT")
+          "${ssh[@]}" "umask 077; mkdir -p '$remote'; chmod 700 /home/u387018932/backups/sites '$remote'"
+          "${scp[@]}" web-vita/* "$SSH_USER@$SSH_HOST:$remote/"
+          "${ssh[@]}" bash -s -- "$remote" < web-vita/install.sh
+          for host in vita-agro.com fresh.vita-agro.com; do
+            curl -fsSL "https://$host/figures.php?check=$stamp" | jq -e 'has("public")'
+            curl -fsSL "https://$host/?release=$stamp" -o page
+            grep -q data-vita-release page
+          done
