@@ -1,5 +1,5 @@
 SET LOCAL ROLE vita_owner;
-SET LOCAL search_path=pg_catalog,vita;
+SET LOCAL search_path=vita,pg_catalog;
 CREATE TABLE route_node(tenant_id uuid NOT NULL,site_id uuid NOT NULL,code text NOT NULL,PRIMARY KEY(tenant_id,site_id,code),FOREIGN KEY(tenant_id,site_id) REFERENCES site);
 CREATE TABLE equipment(tenant_id uuid NOT NULL,site_id uuid NOT NULL,equipment_id uuid NOT NULL DEFAULT gen_random_uuid(),code text NOT NULL,
  kind text NOT NULL CHECK(kind IN ('conveyor','sorter','asrs','lift','printer','rfid')),state text NOT NULL DEFAULT 'idle' CHECK(state IN ('idle','busy','jammed','offline')),
