@@ -19,7 +19,7 @@ function paint(){
  live.style.display=live.hidden?'none':'block'
  if(!data)return
  for(const [id,[v,source]] of Object.entries(data.public)){
-  const block=document.createElement('article')
+  const block=document.createElement('article');block.dataset.metric=id
   const stamp=new Date(data.time*1000).toLocaleString(fr?'fr-FR':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
   const since=data.since?new Date(data.since+'-01T12:00:00Z').toLocaleDateString(fr?'fr-FR':'en-GB',{month:'long',year:'numeric',timeZone:'UTC'}):''
   const caption=id==='daily'&&since?t('Depuis ','Since ')+since:''
