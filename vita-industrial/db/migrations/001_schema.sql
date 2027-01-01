@@ -8,7 +8,7 @@ CREATE SCHEMA vita AUTHORIZATION vita_owner;
 REVOKE ALL ON SCHEMA vita FROM PUBLIC;
 GRANT USAGE ON SCHEMA vita TO vita_api;
 SET LOCAL ROLE vita_owner;
-SET LOCAL search_path=pg_catalog,vita;
+SET LOCAL search_path=vita,pg_catalog;
 
 CREATE TYPE profile AS ENUM ('dry_3pl','fresh_crossdock');
 CREATE TYPE tracking AS ENUM ('none','lot','serial');
