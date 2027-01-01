@@ -1,0 +1,414 @@
+openapi: 3.1.0
+info:
+  title: Vita Industrial WMS integration API
+  version: 1.0.0
+servers:
+- url: http://localhost:18080
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+paths:
+  /v1/wms/receive:
+    post:
+      operationId: receive
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - lpn_id
+              - sku_id
+              - lot_id
+              - uom
+              - quantity
+              properties:
+                lpn_id: &id001
+                  type: string
+                  format: uuid
+                sku_id: *id001
+                lot_id: *id001
+                uom:
+                  type: string
+                quantity: &id002
+                  type: integer
+                  minimum: 1
+                status: &id004
+                  type: string
+                  enum:
+                  - available
+                  - quality_hold
+                  - transit
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/order:
+    post:
+      operationId: order
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: &id005
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reference
+              - sku_id
+              - quantity
+              - sla
+              properties:
+                reference:
+                  type: string
+                sku_id: *id001
+                quantity: *id002
+                sla: &id003
+                  type: string
+                  format: date-time
+                cutoff:
+                  anyOf:
+                  - *id003
+                  - type: 'null'
+                priority:
+                  type: integer
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/allocate:
+    post:
+      operationId: allocate
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - line_id
+              - quantity
+              properties:
+                line_id: *id001
+                quantity: *id002
+                strategy:
+                  type: string
+                  enum:
+                  - fifo
+                  - fefo
+                  - lifo
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/ship:
+    post:
+      operationId: ship
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - line_id
+              properties:
+                line_id: *id001
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/release:
+    post:
+      operationId: release
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - line_id
+              properties:
+                line_id: *id001
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/transfer:
+    post:
+      operationId: transfer
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - balance_id
+              - target_lpn_id
+              - quantity
+              - status
+              properties:
+                balance_id: *id001
+                target_lpn_id: *id001
+                quantity: *id002
+                status: *id004
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/count-open:
+    post:
+      operationId: count-open
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - balance_id
+              properties:
+                balance_id: *id001
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/count-reconcile:
+    post:
+      operationId: count-reconcile
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - count_id
+              - observed
+              properties:
+                count_id: *id001
+                observed:
+                  type: integer
+                  minimum: 0
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/wms/count-cancel:
+    post:
+      operationId: count-cancel
+      security:
+      - Bearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - count_id
+              properties:
+                count_id: *id001
+              additionalProperties: false
+      responses:
+        '200':
+          description: Atomic command result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+        '409':
+          description: Transaction rejected, see trace ID
+  /v1/status:
+    get:
+      security:
+      - Bearer: []
+      responses:
+        '200':
+          description: Scoped operational aggregate
+        '401':
+          description: Unauthorized
+  /v1/lines/{id}:
+    get:
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: Scoped line and mission state
+        '404':
+          description: Not found
+  /v1/erp/order:
+    post:
+      description: HMAC-SHA256 timestamp + newline + idempotency key + newline + exact
+        body. Replay window five minutes.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: X-Vita-Timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Vita-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody: *id005
+      responses:
+        '200':
+          description: Accepted
+        '401':
+          description: Invalid signature
+        '409':
+          description: Transaction rejected
+  /v1/erp/export:
+    get:
+      security:
+      - Bearer: []
+      parameters:
+      - name: after
+        in: query
+        schema: *id003
+      - name: event_id
+        in: query
+        schema: *id001
+      responses:
+        '200':
+          description: Signed movement batch; cursor is final recorded_at, event_id.
+        '401':
+          description: Unauthorized

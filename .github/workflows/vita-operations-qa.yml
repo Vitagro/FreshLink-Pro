@@ -1,0 +1,110 @@
+name: Vita Operations qualification
+on:
+  pull_request:
+    paths:
+      - 'vita-industrial/**'
+      - '.github/workflows/vita-operations-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vita-operations-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  php:
+    name: PHP operational flows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP and SQLite
+        run: |
+          if ! command -v php8.3 >/dev/null || ! php8.3 -m | grep -qi pdo_sqlite; then
+            sudo apt-get update -qq
+            sudo apt-get install -y php8.3-cli php8.3-sqlite3
+          fi
+          php8.3 -v
+          php8.3 -m | grep -i sqlite
+      - name: Lint and operational tests
+        working-directory: vita-industrial/web-hostinger
+        run: |
+          php8.3 -l operations.php
+          php8.3 -l smoke.php
+          php8.3 -l load.php
+          bash -n deploy.sh
+          php8.3 smoke.php
+          php8.3 load.php run 50
+  go:
+    name: Go industrial compile and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: vita-industrial
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vita-industrial/go.mod
+          cache: false
+      - name: Compile and test
+        run: |
+          go test -mod=mod ./...
+          go build -mod=mod ./...
+  postgres:
+    name: PostgreSQL invariants and concurrent allocation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vita-industrial
+    env:
+      POSTGRES_PASSWORD: isolated-ci-test-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose and migrations
+        run: |
+          docker compose config -q
+          docker compose up -d --wait postgres
+          docker compose run --rm migrate
+          docker compose --profile test run --rm db-test
+      - name: Cleanup isolated runner
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  runtime:
+    name: End-to-end WMS WES WCS runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: vita-industrial
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated services and execute load
+        run: |
+          umask 077
+          for k in POSTGRES_PASSWORD VITA_RUNTIME_PASSWORD VITA_API_TOKEN VITA_READ_TOKEN VITA_WEBHOOK_SECRET SIM_ADMIN_TOKEN; do
+            v="$(openssl rand -hex 32)"
+            echo "::add-mask::$v"
+            printf '%s=%s\n' "$k" "$v"
+          done | grep -v '^::add-mask::' > .env
+          # Mask secrets in runner output without exposing them in diagnostics.
+          while IFS='=' read -r k v; do echo "::add-mask::$v"; done < .env
+          docker compose -f docker-compose.yml -f docker-compose.runtime.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.runtime.yml up -d --build
+          set -a
+          . ./.env
+          set +a
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 3 -H "Authorization: Bearer $VITA_READ_TOKEN" http://127.0.0.1:18080/v1/status >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 5 -H "Authorization: Bearer $VITA_READ_TOKEN" http://127.0.0.1:18080/v1/status >/dev/null
+          docker compose -f docker-compose.yml -f docker-compose.runtime.yml --profile load run --rm load
+      - name: Diagnose failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.runtime.yml logs --tail 100
+      - name: Cleanup isolated runner
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.runtime.yml down --volumes --remove-orphans

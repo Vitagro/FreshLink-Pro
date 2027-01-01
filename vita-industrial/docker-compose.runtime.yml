@@ -1,0 +1,84 @@
+x-runtime-env: &runtime-env
+  VITA_TENANT: ${VITA_TENANT:-00000000-0000-0000-0000-000000000001}
+  VITA_SITE: ${VITA_SITE:-00000000-0000-0000-0000-000000000011}
+  NATS_URL: nats://nats:4222
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+x-runtime: &runtime
+  build: .
+  image: vita-industrial-runtime:local
+  restart: unless-stopped
+  depends_on:
+    provision-demo:
+      condition: service_completed_successfully
+    nats:
+      condition: service_started
+services:
+  provision-demo:
+    image: postgres:17.7-alpine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGDATABASE: vita
+      PGUSER: vita_migrator
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      VITA_RUNTIME_PASSWORD: ${VITA_RUNTIME_PASSWORD:?set VITA_RUNTIME_PASSWORD}
+    volumes: ["./db:/work/db:ro"]
+    entrypoint: ["/bin/sh","/work/db/scripts/provision_demo.sh"]
+  wms:
+    <<: *runtime
+    command: ["wms"]
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgres://vita_demo_wms:${VITA_RUNTIME_PASSWORD}@postgres:5432/vita?sslmode=disable
+      VITA_API_TOKEN: ${VITA_API_TOKEN:?set VITA_API_TOKEN}
+      VITA_READ_TOKEN: ${VITA_READ_TOKEN:?set VITA_READ_TOKEN}
+      VITA_WEBHOOK_SECRET: ${VITA_WEBHOOK_SECRET:?set VITA_WEBHOOK_SECRET}
+    ports: ["127.0.0.1:18080:8080"]
+  wes:
+    <<: *runtime
+    command: ["wes"]
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgres://vita_demo_wes:${VITA_RUNTIME_PASSWORD}@postgres:5432/vita?sslmode=disable
+  wcs:
+    <<: *runtime
+    command: ["wcs"]
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgres://vita_demo_wcs:${VITA_RUNTIME_PASSWORD}@postgres:5432/vita?sslmode=disable
+      VITA_SIM_URL: http://plc-sim:8090
+  relay:
+    <<: *runtime
+    command: ["relay"]
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgres://vita_demo_relay:${VITA_RUNTIME_PASSWORD}@postgres:5432/vita?sslmode=disable
+  mqtt:
+    image: eclipse-mosquitto:2
+    volumes: ["./ops/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    restart: unless-stopped
+  plc-sim:
+    build: .
+    image: vita-industrial-runtime:local
+    entrypoint: ["/usr/local/bin/plc-sim"]
+    environment:
+      SIM_ADMIN_TOKEN: ${SIM_ADMIN_TOKEN:?set SIM_ADMIN_TOKEN}
+      SIM_MQTT_ADDR: mqtt:1883
+    volumes: ["simdata:/data"]
+    ports: ["127.0.0.1:18090:8090","127.0.0.1:11502:1502"]
+    restart: unless-stopped
+  load:
+    profiles: ["load"]
+    build: .
+    image: vita-industrial-runtime:local
+    entrypoint: ["/usr/local/bin/load"]
+    command: ["-url","http://wms:8080","-n","20","-workers","4"]
+    environment:
+      VITA_API_TOKEN: ${VITA_API_TOKEN:?set VITA_API_TOKEN}
+      DEMO_SKU: 00000000-0000-0000-0000-000000000081
+      DEMO_LPN: 00000000-0000-0000-0000-000000000071
+      DEMO_LOT: 00000000-0000-0000-0000-000000000091
+volumes:
+  simdata:

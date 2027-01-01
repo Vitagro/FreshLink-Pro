@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {dispatch} from './wes-dispatch.mjs';
+const scope={tenantId:'a',siteId:'s'};
+const m={...scope,id:'m1',status:'ready',priority:1,createdAt:100};
+test('priority then FIFO with capacity',()=>assert.deepEqual(dispatch([m,{...m,id:'m2',priority:2},{...m,id:'m3',priority:2,createdAt:50}],scope,2).map(x=>x.missionId),['m3','m2']));
+test('scope and readiness isolation',()=>assert.deepEqual(dispatch([m,{...m,id:'b',tenantId:'b'},{...m,id:'c',siteId:'other'},{...m,id:'d',status:'scheduled'}],scope,10).map(x=>x.missionId),['m1']));
+test('duplicate mission rejected',()=>assert.throws(()=>dispatch([m,m],scope,2),/INVALID_MISSION/));
+test('zero capacity and invalid capacity',()=>{assert.deepEqual(dispatch([m],scope,0),[]);assert.throws(()=>dispatch([m],scope,-1),/INVALID_SCOPE_OR_CAPACITY/);});
+test('input remains unchanged',()=>{const rows=[m,{...m,id:'m2',priority:3}];const before=JSON.stringify(rows);dispatch(rows,scope,2);assert.equal(JSON.stringify(rows),before);});
