@@ -1,0 +1,51 @@
+#top.hero[data-business]{
+ --lime:#e1fa89;--focus:55% 50%;
+ position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;
+ min-height:clamp(600px,78svh,875px);padding:0!important;overflow:hidden;
+ background:#112720!important;text-align:left;
+}
+#top.hero[data-business=tech]{--lime:#bcdcff}
+#top.hero[data-business=trad]{--lime:#ffdc9b}
+#top.hero[data-business=logi]{--lime:#ffd599}
+#top.hero[data-business=stores]{--lime:#ffdf82}
+#top.hero[data-business]{
+
+ background:linear-gradient(90deg,rgba(3,19,16,.91),rgba(3,19,16,.68) 35%,rgba(4,18,13,.12) 79%),
+ linear-gradient(0deg,rgba(3,18,14,.66),transparent 32%),var(--scene) var(--focus)/cover no-repeat!important;
+
+}
+#top.hero[data-business]::before,#top.hero[data-business]::after,#top.hero[data-business] .hero-logo,#vac-invest>svg{display:none!important}
+#top.hero[data-business] .hero-in{display:block!important;text-align:left;max-width:1260px;width:88%;margin:auto;padding:clamp(64px,7vw,115px) 0 54px}
+#top.hero[data-business] .hero-in>div:first-child{max-width:780px;text-align:left}
+#top.hero[data-business] .eyebrow{display:flex;gap:13px;align-items:center;font:650 11px/1.5 system-ui,sans-serif;color:#fff;letter-spacing:.17em;text-transform:uppercase;background:none;padding:0;border:0}
+#top.hero[data-business] .eyebrow::before{content:"";display:inline-block;flex:none;background:var(--lime);width:34px;height:2px}
+#top.hero[data-business] #heroTitle,#top.hero[data-business] #heroTitle em{font:650 clamp(53px,6.35vw,100px)/1.015 system-ui,sans-serif;letter-spacing:-.059em;text-align:left;color:white;text-wrap:balance;margin:20px 0 24px;max-width:none}
+#top.hero[data-business] #heroTitle em{color:var(--lime);font-style:normal}
+#top.hero[data-business] .lead{color:#f4f6f4;font:400 clamp(16px,1.36vw,20px)/1.55 system-ui,sans-serif;max-width:52ch;margin:0;text-align:left}
+#top.hero[data-business] .hero-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:12px;margin:32px 0 0}
+#top.hero[data-business] .hero-actions a{font:650 15px/1.35 system-ui,sans-serif;color:white;border:1px solid #ffffff88;border-radius:8px;padding:16px 23px;background:#07171344;backdrop-filter:blur(9px);text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+#top.hero[data-business] .hero-actions a:first-child{background:var(--lime);color:#102c20;border-color:transparent}
+#top.hero[data-business] .hero-actions a:hover,#top.hero .field-buttons button:hover{color:#092d23;background:white}
+#top.hero .field-nav{width:88%;max-width:1260px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:19px 0 26px;border-top:1px solid #ffffff50;margin:0 auto;color:#fff}
+.field-label{font:600 11px/1.45 system-ui;letter-spacing:.14em;text-transform:uppercase;white-space:pre-wrap}
+.field-buttons{display:flex;gap:10px}
+#top.hero .field-buttons button{width:45px;height:45px;padding:0;cursor:pointer;border:1px solid #ffffff8c;border-radius:50%;background:#10211852;color:#fff;font:400 23px/1 system-ui}
+#subsGrid .sub{overflow:hidden}
+#subsGrid .field-thumb{width:100%;height:178px;display:block;object-fit:cover;border-radius:12px;margin:0 0 20px}
+header.nav .brand{font-family:system-ui,sans-serif;letter-spacing:-.035em;font-weight:750}
+#vac-invest.vac-brief{background:#0e352d}
+#vac-invest.vac-brief .vac-open{border-radius:7px}
+#vac-invest.vac-brief strong,#live .sec-head h2{font-family:system-ui,sans-serif;letter-spacing:-.04em;font-weight:650}
+#live article strong{font-family:system-ui,sans-serif;font-weight:600}
+@media(max-width:760px){
+ #top.hero[data-business]{min-height:0;--focus:60% center}
+ #top.hero[data-business]{background:linear-gradient(0deg,#021912ed 0%,#021912ac 63%,#051f1512 100%),var(--scene) var(--focus)/cover no-repeat!important}
+ #top.hero[data-business] .hero-in{padding:clamp(130px,26svh,240px) 0 32px;width:89%}
+ #top.hero[data-business] #heroTitle,#top.hero[data-business] #heroTitle em{font-size:clamp(36px,10.2vw,64px);letter-spacing:-.05em;line-height:1.06;margin:14px 0 18px;overflow-wrap:break-word}
+ #top.hero[data-business] .eyebrow{font-size:10px;letter-spacing:.11em}
+ #top.hero[data-business] .lead{font-size:15px;line-height:1.55}
+ #top.hero[data-business] .hero-actions{margin-top:24px;gap:9px}
+ #top.hero[data-business] .hero-actions a{font-size:14px;flex:1 1 auto;padding:14px 13px}
+ #top.hero .field-nav{padding:15px 0 19px}
+ .field-label{font-size:10px;letter-spacing:.08em}
+}
