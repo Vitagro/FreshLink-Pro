@@ -6,7 +6,7 @@ INSERT INTO membership VALUES
  ('vita_stage12_test_actor','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000011','wcs');
 INSERT INTO route_node SELECT tenant_id,site_id,n FROM site CROSS JOIN (VALUES('SOURCE'),('A'),('B'),('DOCK')) q(n);
 INSERT INTO equipment(tenant_id,site_id,equipment_id,code,kind)
- SELECT tenant_id,site_id,id::uuid,code,'conveyor' FROM site CROSS JOIN
+ SELECT tenant_id,site_id,id::uuid,q.code,'conveyor' FROM site CROSS JOIN
  (VALUES('11111111-1111-4111-8111-111111111111','A1'),('22222222-2222-4222-8222-222222222222','A2'),('33333333-3333-4333-8333-333333333333','B1'),('44444444-4444-4444-8444-444444444444','B2')) q(id,code);
 INSERT INTO route_edge(tenant_id,site_id,src,dst,equipment_id,cost) SELECT tenant_id,site_id,src,dst,id::uuid,cost FROM site CROSS JOIN
  (VALUES('SOURCE','A','11111111-1111-4111-8111-111111111111',1),('A','DOCK','22222222-2222-4222-8222-222222222222',1),('SOURCE','B','33333333-3333-4333-8333-333333333333',5),('B','DOCK','44444444-4444-4444-8444-444444444444',5)) q(src,dst,id,cost);
