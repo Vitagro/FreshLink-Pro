@@ -1,0 +1,11 @@
+import {deliveryStats} from './deliveryStats.ts';
+import assert from 'node:assert/strict';
+const today='2027-01-01';
+const r={date:today,statut:'livre',clientId:'a',lignes:[{unite:'kg',quantite:10},{unite:'unité',quantite:60}]};
+const rows=Array.from({length:1001},(_,id)=>({...r,id:String(id)}));
+const slips=[{...r,commandeId:'0',statutLivraison:'livre',lignes:[{unite:'kg',qteLivree:5}]}];
+const result=deliveryStats([...rows,rows[0],{...r,id:'sim',isSimulation:true},{...r,id:'cancel',annuleeOrigine:true},{...r,id:'bad',statut:'refuse'}],slips,today);
+assert.deepEqual(result.fresh,{daily:'10.005 t',monthly:'10.005 t',clients:'1',otif:'99.9%'});
+assert.equal(deliveryStats([{...r,date:'2026-12-29'}],[],today).fresh,null);
+assert.equal(deliveryStats([],[],today).stale,true);
+assert.equal(deliveryStats([{...r,id:'x',date:'2026-12-30'},...rows],[],today).fresh.daily,'5.01 t');
