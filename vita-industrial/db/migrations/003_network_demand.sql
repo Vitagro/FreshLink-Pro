@@ -1,7 +1,7 @@
 -- Cross-site demand budget: distinct fulfillment legs can never exceed the
 -- tenant's original ERP demand. Planner orchestration belongs to WMS phase 3.
 SET LOCAL ROLE vita_owner;
-SET LOCAL search_path=pg_catalog,vita;
+SET LOCAL search_path=vita,pg_catalog;
 CREATE TABLE network_demand (
  tenant_id uuid NOT NULL,network_demand_id uuid NOT NULL DEFAULT gen_random_uuid(),
  sku_id uuid NOT NULL,erp_system text NOT NULL CHECK(erp_system<>''),erp_order_ref text NOT NULL CHECK(erp_order_ref<>''),
