@@ -24,7 +24,7 @@ INSERT INTO lot(tenant_id,sku_id,lot_id,tracking,lot_code,expires_on)
 
 INSERT INTO route_node(tenant_id,site_id,code) SELECT tenant_id,site_id,n FROM site CROSS JOIN (VALUES('SOURCE'),('A'),('B'),('DOCK')) q(n);
 INSERT INTO equipment(tenant_id,site_id,equipment_id,code,kind)
- SELECT tenant_id,site_id,equipment_id::uuid,code,kind FROM site CROSS JOIN
+ SELECT s.tenant_id,s.site_id,e.equipment_id::uuid,e.code,e.kind::equipment_kind FROM site s CROSS JOIN
  (VALUES('11111111-1111-4111-8111-111111111111','CONV-A','conveyor'),('22222222-2222-4222-8222-222222222222','SORT-A','sorter'),('33333333-3333-4333-8333-333333333333','CONV-B','conveyor'),('44444444-4444-4444-8444-444444444444','SORT-B','sorter')) e(equipment_id,code,kind);
 INSERT INTO route_edge(tenant_id,site_id,src,dst,equipment_id,cost) SELECT tenant_id,site_id,src,dst,id::uuid,cost FROM site CROSS JOIN
  (VALUES('SOURCE','A','11111111-1111-4111-8111-111111111111',1),('A','DOCK','22222222-2222-4222-8222-222222222222',1),('SOURCE','B','33333333-3333-4333-8333-333333333333',5),('B','DOCK','44444444-4444-4444-8444-444444444444',5)) q(src,dst,id,cost);
