@@ -1,5 +1,5 @@
 SET LOCAL ROLE vita_owner;
-SET LOCAL search_path=pg_catalog,vita;
+SET LOCAL search_path=vita,pg_catalog;
 
 -- A command is claimed and completed inside the same transaction as inventory and outbox.
 CREATE FUNCTION begin_command(t uuid,s uuid,k text,op text,p jsonb,tr uuid) RETURNS jsonb
