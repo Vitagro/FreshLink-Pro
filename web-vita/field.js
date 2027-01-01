@@ -2,17 +2,8 @@
  const hero=document.querySelector('#top.hero')
  if(!hero)return
  const site=hero.dataset.business
- const slides={
-  agro:[16,10,5],fresh:[13,11,25],tech:[31,20,30],
-  logi:[5,27,28],trad:[28,18,3],stores:[23,3,11]
- }[site]
- const captions={
-  16:['Cultures','Farming'],10:['Récolte','Harvest'],5:['Transport routier','Road transport'],
-  13:['Produits de saison','Seasonal produce'],11:['Sélection','Selection'],25:['Restauration','Food service'],
-  31:['Travail en équipe','Teamwork'],20:['Analyse des données','Data analysis'],30:['Conception','Design'],
-  28:['Commerce international','International trade'],18:['Vergers','Orchards'],3:['Fruits frais','Fresh fruit'],
-  27:['Logistique','Logistics'],32:['Commerce de proximité','Local shops'],23:['Fruits et légumes','Fruit and vegetables']
- }
+ const slides=[1,2,3]
+ const photo=(name,n)=>'https://vita-agro.com/photos.php?slot='+name+'-'+n
  const div=document.createElement('div')
  div.className='field-nav wrap'
  div.innerHTML='<span class="field-label" aria-live="polite"></span><div class="field-buttons"><button type="button">←</button><button type="button">→</button></div>'
@@ -24,7 +15,7 @@
   const english=document.documentElement.lang.startsWith('en')
   back.ariaLabel=english?'Previous photo':'Photo précédente'
   next.ariaLabel=english?'Next photo':'Photo suivante'
-  label.textContent='0'+(active+1)+' / 03    —    '+captions[slides[active]][+english]
+  label.textContent='0'+(active+1)+' / 03    —    '+({agro:'Vita Agro Capital',fresh:'Vita Fresh',tech:'Vita Tech',logi:'Vita Logi',trad:'Vita Trad',stores:'Vita Stores'})[site]
  }
  function change(step){
   const ticket=++version, target=(active+step+slides.length)%slides.length
@@ -35,12 +26,17 @@
    active=target;update()
   }
   img.onerror=()=>{label.textContent=document.documentElement.lang==='en'?'Image unavailable':'Photo indisponible'}
-  img.src='/field-'+slides[target]+'.webp'
+  img.src=photo(site,slides[target])
  }
  next.onclick=()=>change(1)
  back.onclick=()=>change(-1)
  update()
  new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
+ window.addEventListener('vita-photo',e=>{
+  if(e.detail===site+'-'+slides[active])hero.style.setProperty('--scene','url("'+photo(site,slides[active])+'&v='+Date.now()+'")')
+  const thumb=document.querySelector('[data-photo-slot="'+e.detail+'"]')
+  if(thumb)thumb.src=photo(e.detail.split('-')[0],1)+'&v='+Date.now()
+ })
  const grid=document.getElementById('subsGrid')
  if(grid){
   function decorate(){
@@ -49,7 +45,11 @@
     const id={fresh:13,tech:31,trad:28,logi:5,stores:23}[name]
     if(!id||item.querySelector('.field-thumb'))continue
     const img=new Image()
-    img.className='field-thumb';img.alt='';img.loading='lazy';img.src='/field-'+id+'.webp'
+    img.className='field-thumb';img.alt='';img.loading='lazy';img.dataset.photoSlot=name+'-1';img.src=photo(name,1)
+    if(name==='logi'){
+     const desc=item.querySelector('.sub-mission')
+     if(desc)desc.textContent=document.documentElement.lang==='fr'?'Projet de livraison de fruits et légumes du marché aux commerçants, cafés, hôtels et restaurants en camionnettes hybrides ou électriques.':'Planned fruit and vegetable deliveries from the market to retailers, cafés, hotels and restaurants using hybrid or electric vans.'
+    }
     item.prepend(img)
    }
   }
