@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: php -l web-vita/contacts.php && node --check web-vita/contacts.js && node --check web-vita/links-admin.js && php -l web-vita/copy.php && node --check web-vita/editor.js && node --check web-vita/copy.js && php -l web-vita/photos.php && node --check web-vita/logi.js && node --check web-vita/gallery.js && node --check web-vita/field.js && node --check web-vita/vita.js && php -l web-vita/figures.php && bash -n web-vita/install.sh
+      - run: node --check web-vita/vita-guide.js && php -l web-vita/contacts.php && node --check web-vita/contacts.js && node --check web-vita/links-admin.js && php -l web-vita/copy.php && node --check web-vita/editor.js && node --check web-vita/copy.js && php -l web-vita/photos.php && node --check web-vita/logi.js && node --check web-vita/gallery.js && node --check web-vita/field.js && node --check web-vita/vita.js && php -l web-vita/figures.php && bash -n web-vita/install.sh
       - name: Prepare SSH transport
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
